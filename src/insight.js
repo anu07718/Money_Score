@@ -93,6 +93,55 @@
     return { bills: value[0] - start.score, parts: parts.sort((a, b) => b.points - a.points) };
   }
 
+  /** Where one month's money comes from and goes. Both sides always add up to the same total. */
+  function moneyFlow(before, plan) {
+    const sum = (types) => plan.payments.filter((x) => types.includes(x.type)).reduce((s, x) => s + x.amount, 0);
+    const some = (list) => list.filter((x) => x.amount > 0.5);
+    return {
+      sources: some([
+        { key: "income", amount: before.income.reduce((s, i) => s + i.amount, 0) },
+        { key: "bank", amount: before.cashNow || 0 },
+        { key: "short", amount: Math.max(0, -plan.carry) },
+      ]),
+      targets: some([
+        { key: "living", amount: before.essentials },
+        { key: "bills", amount: sum(["emi", "min"]) },
+        { key: "overdue", amount: sum(["overdue"]) },
+        { key: "deposit", amount: sum(["deposit"]) },
+        { key: "extra", amount: sum(["boost", "extra"]) },
+        { key: "left", amount: Math.max(0, plan.carry) },
+      ]),
+    };
+  }
+
+  /**
+   * The month-end score for every amount of extra money, from nothing to all that is spare.
+   * It climbs in steps, because scores move in bands. Returns [{ extra, score }], rising.
+   */
+  function rupeeCurve(before, moveKey, points = 40) {
+    const move = MOVES.find((m) => m.key === moveKey) || null;
+    const curve = [];
+    for (let i = 0; i <= points; i++) {
+      const result = step(before, i / points, move);
+      if (!result) continue;
+      const here = { extra: result.plan.extra, score: result.profile.score };
+      const last = curve[curve.length - 1];
+      if (!last || here.extra > last.extra) curve.push(here);
+      else if (here.extra === last.extra) last.score = Math.max(last.score, here.score);
+    }
+    return curve;
+  }
+
+  /** The steepest climb on a curve: { from, to, points }, or null when money changes nothing. */
+  function bestStep(curve) {
+    let best = null;
+    for (let i = 1; i < curve.length; i++) {
+      const points = curve[i].score - curve[i - 1].score;
+      if (points >= 0.5 && (!best || points > best.points)) best = { from: curve[i - 1].extra, to: curve[i].extra, points };
+    }
+    return best;
+  }
+
   /* ---------- how likely is it? ---------- */
 
   // Chance of each thing in a month. These are assumptions, not measured rates.
@@ -170,7 +219,8 @@
     const at = (q) => sorted.map((list) => list[Math.min(runs - 1, Math.floor(q * runs))]);
     const by = every.map((m) => futures.filter((f) => f.arrived !== null && f.arrived <= m).length / runs);
     const sure = by.findIndex((x) => x >= SURE);
-    return { low: at(0.1), middle: at(0.5), high: at(0.9), by, onTime: by[planned], sureBy: sure < 0 ? null : sure };
+    const samples = futures.slice(0, 40).map((f) => f.scores);
+    return { samples, low: at(0.1), middle: at(0.5), high: at(0.9), by, onTime: by[planned], sureBy: sure < 0 ? null : sure };
   }
 
   /**
@@ -198,5 +248,5 @@
     return [...new Set([...levels, start.cushion || 0])].sort((a, b) => a - b);
   }
 
-  MS.insight = { LIFE, SURE, replay, attribute, simulator, simulate, cushionLevels };
+  MS.insight = { LIFE, SURE, moneyFlow, rupeeCurve, bestStep, replay, attribute, simulator, simulate, cushionLevels };
 })(globalThis);

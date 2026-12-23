@@ -66,6 +66,7 @@
     view = { start, target, reachable, routes, planned, begins: K.planStart(start.startDay, new Date()) };
     state.pick = Math.min(state.pick, routes.length - 1);
     selectRoute(state.pick);
+    renderImpact();
   }
 
   function selectRoute(index) {
@@ -292,6 +293,7 @@
     const done = list.filter((r) => state.done.has(r.key)).length;
     document.querySelector(".progress").hidden = !list.length;
     $("progress-text").textContent = done === list.length ? "All done for this month" : `${done} of ${list.length} done`;
+    showNext(list);
     $("progress-bar").style.width = `${list.length ? (done / list.length) * 100 : 0}%`;
   }
 
@@ -315,11 +317,11 @@
         : "";
 
     $("directions").innerHTML = rows.length
-      ? rows.map((r) => {
+      ? rows.map((r, i) => {
           const text = `<div class="day">${dayMonth(r.date)}</div><div><b>${esc(r.title)}</b><span>${esc(r.why)}</span></div>`;
           if (r.missed) return `<li class="missed"><div class="row-static"><div></div>${text}</div></li>`;
           const done = state.done.has(r.key);
-          return `<li class="${r.bill ? "bill" : ""} ${done ? "done" : ""}"><label><input type="checkbox" data-key="${esc(r.key)}" ${done ? "checked" : ""}>${text}</label></li>`;
+          return `<li style="animation-delay:${i * 45}ms" class="${r.bill ? "bill" : ""} ${done ? "done" : ""}"><label><input type="checkbox" data-key="${esc(r.key)}" ${done ? "checked" : ""}>${text}</label></li>`;
         }).join("")
       : `<li><div class="row-static"><div></div><div></div><div><b>Nothing to pay this month</b><span>Avoid new credit applications and let time work.</span></div></div></li>`;
     renderProgress(rows);
@@ -351,7 +353,7 @@
     // Start each bar where it would have been, then let the payments drain it.
     $("cards").offsetWidth;
     $("cards").querySelectorAll("[data-to]").forEach((bar) => (bar.style.width = bar.dataset.to));
-    drawCash();
+    drawMonthCharts();
   }
 
   /** Charts below the fold hold their entrance until they are scrolled into view. */
@@ -371,6 +373,76 @@
     arriving.observe(box);
   }
 
+  const FLOW = {
+    income: ["Income"], bank: ["In the bank"], short: ["Short by"],
+    living: ["Living costs", "var(--s2)"], bills: ["EMIs and dues", "var(--s3)"], overdue: ["Overdue bills", "var(--soft)"],
+    deposit: ["Fixed deposit", "var(--soft)"], extra: ["Extra to cards", "var(--s1)"], left: ["Left in the bank", "var(--s4)"],
+  };
+
+  function drawMonthCharts(still) {
+    const step = view.route.steps[state.month - 1];
+    if (!step) return;
+    const before = step.parent.profile;
+    const money = I.moneyFlow(before, step.plan);
+    const named = (list) => list.map((x) => ({ amount: x.amount, name: FLOW[x.key][0], color: FLOW[x.key][1] }));
+    draw("flow", G.flow, { sources: named(money.sources), targets: named(money.targets) }, still);
+
+    if (!still || !view.curve) view.curve = I.rupeeCurve(before, step.move);
+    const { curve } = view;
+    const best = I.bestStep(curve);
+    $("rupee-block").hidden = curve.length < 2;
+    if (curve.length > 1) {
+      const last = curve[curve.length - 1];
+      const flat = curve.find((c) => c.score >= last.score - 0.5);
+      $("rupee-text").textContent = !best ? "Extra money does not move the score this month. It still cuts interest."
+        : `Going from ${rs(best.from)} to ${rs(best.to)} adds about ${Math.round(best.points)} point${Math.round(best.points) === 1 ? "" : "s"}, the best step on the chart.` +
+          (last.extra - flat.extra >= 1000 ? ` After ${rs(flat.extra)}, more money adds nothing this month.` : "");
+      draw("rupee", G.rupee, { curve, best, chosen: { extra: step.plan.extra, score: step.score } }, still);
+    }
+    drawDays(step, still);
+    drawCash(still);
+  }
+
+  /* The month as a calendar: income, bills, extra payments and statement dates. */
+  const KINDS = { income: "Money in", bill: "Bill", extra: "Extra payment", statement: "Statement date" };
+  let dayNotes = {};
+  function drawDays(step, still) {
+    const { startDay } = view.start;
+    const before = step.parent.profile;
+    const marks = {};
+    const add = (offset, kind, text, amount = 0) => {
+      const d = K.dateOf(view.begins, startDay, state.month, offset);
+      (marks[d.getTime()] ??= []).push({ kind, text, amount });
+    };
+    for (const i of before.income) add(M.offsetOf(i.day, startDay), "income", `${rs(i.amount)} comes in`, i.amount);
+    for (const a of actions(step)) {
+      if (a.missed) add(a.day, "bill", a.title);
+      else if (a.amount || a.type === "limit" || a.type === "dispute") add(a.day, a.bill ? "bill" : "extra", a.title, a.amount);
+    }
+    for (const c of step.profile.cards) add(M.offsetOf(c.statementDay, startDay), "statement", `${c.name} statement: the bureau sees this balance`);
+
+    const first = K.dateOf(view.begins, startDay, state.month, 0);
+    const end = K.arrival(view.begins, startDay, state.month);
+    const cells = [];
+    dayNotes = {};
+    for (let d = first, i = 0; d <= end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), i++) {
+      const list = marks[d.getTime()] || [];
+      const place = i ? "" : `grid-column-start:${((d.getDay() + 6) % 7) + 1};`;
+      const kinds = [...new Set(list.map((x) => x.kind))];
+      const inner = `<b>${d.getDate()}</b><span>${kinds.map((k) => `<i class="dot ${k}"></i>`).join("")}</span>`;
+      if (!list.length) cells.push(`<div class="cell" style="${place}">${inner}</div>`);
+      else {
+        dayNotes[d.getTime()] = `${dayMonth(d)}: ${list.map((x) => x.text).join(". ")}.`;
+        cells.push(`<button type="button" class="cell on ${kinds.includes("extra") ? "key-day" : ""}" data-day="${d.getTime()}" style="${place}animation-delay:${i * 18}ms" aria-label="${esc(dayNotes[d.getTime()])}">${inner}</button>`);
+      }
+    }
+    $("day-note").textContent = "Select a marked day to see what happens.";
+    draw("days", (box) => {
+      box.innerHTML = `<div class="legend">${Object.entries(KINDS).map(([k, name]) => `<span><i class="dot ${k}"></i>${name}</span>`).join("")}</div>
+        <div class="month">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => `<small>${d}</small>`).join("")}${cells.join("")}</div>`;
+    }, null, still);
+  }
+
   function drawCash(still) {
     const step = view.route.steps[state.month - 1];
     if (!step) return;
@@ -386,6 +458,76 @@
       ],
     }));
     draw("cash", G.cash, { days, cushion: cushion || 0 }, still);
+  }
+
+  /* ---------- the card ---------- */
+
+  function renderPlastic() {
+    const { start, route } = view;
+    const end = K.arrival(view.begins, view.start.startDay, route.months);
+    $("card-digits").innerHTML = `<span>${Math.round(start.score)}</span><i>→</i><span>${Math.round(route.score)}</span>`;
+    $("card-name").textContent = state.input.name;
+    $("card-date").textContent = `${String(end.getMonth() + 1).padStart(2, "0")}/${String(end.getFullYear()).slice(2)}`;
+    if (!route.months) showNext([]);
+  }
+  function showNext(rows) {
+    const next = rows.find((r) => !state.done.has(r.key));
+    $("card-when").textContent = next ? `Next, ${dayMonth(next.date)}` : "Next";
+    $("card-next").textContent = next ? next.title : "Nothing left to do this month";
+    describePlastic();
+  }
+  function describePlastic() {
+    const back = $("plastic").classList.contains("flipped");
+    $("plastic").setAttribute("aria-label", back
+      ? `${$("card-when").textContent}: ${$("card-next").textContent}. Select to flip the card.`
+      : `Your card: ${Math.round(view.start.score)} to ${Math.round(view.route.score)}, arriving ${$("card-date").textContent}. Select to see your next step.`);
+  }
+  $("plastic").onclick = () => {
+    $("plastic").classList.toggle("flipped");
+    describePlastic();
+  };
+  $("plastic").onpointermove = (e) => {
+    if (e.pointerType === "touch" || calm.matches) return;
+    const r = $("plastic").getBoundingClientRect();
+    const [x, y] = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
+    const set = (k, v) => $("plastic").style.setProperty(k, v);
+    set("--ry", `${((x - 0.5) * 26).toFixed(1)}deg`);
+    set("--rx", `${((0.5 - y) * 20).toFixed(1)}deg`);
+    set("--mx", `${(x * 100).toFixed(0)}%`);
+    set("--my", `${(y * 100).toFixed(0)}%`);
+  };
+  $("plastic").onpointerleave = () => ["--rx", "--ry", "--mx", "--my"].forEach((k) => $("plastic").style.removeProperty(k));
+
+  /* ---------- what would hurt most ---------- */
+
+  /** Replans once per possible event, one at a time so the page stays smooth. */
+  function renderImpact() {
+    const mine = view;
+    const now = view.reachable ? view.routes[0].months : null;
+    const keys = Object.keys(EVENT_LABELS).filter((k) => !state.events.has(k) && R.EVENTS[k].can(state.input));
+    const rows = [];
+    const next = () => {
+      if (view !== mine) return;
+      const key = keys[rows.length];
+      if (key) {
+        const after = R.findRoutes(R.prepare(state.input, [...state.events, key]), view.target).routes[0]?.months ?? null;
+        const delta = after == null ? null : after - now;
+        const label = delta == null ? "Out of reach" : delta ? `${delta > 0 ? "+" : "−"}${months(Math.abs(delta))}` : "No change";
+        rows.push({ name: EVENT_LABELS[key], delta, label });
+        return setTimeout(next);
+      }
+      rows.sort((a, b) => (b.delta ?? 99) - (a.delta ?? 99));
+      view.impact = rows;
+      const worst = rows[0];
+      $("impact-text").textContent = worst?.delta === null ? `“${worst.name}” would put ${view.target} out of reach for ${R.HORIZON} months.`
+        : worst?.delta > 0 ? `Your fastest route takes ${months(now)}. “${worst.name}” would add ${months(worst.delta)}.`
+        : "None of these would slow your fastest route.";
+      draw("impact", G.impact, rows);
+    };
+    $("impact-text").textContent = "Trying each one…";
+    $("impact").innerHTML = "";
+    $("impact-block").hidden = !now || !keys.length;
+    if (now && keys.length) setTimeout(next);
   }
 
   /* ---------- the dial ---------- */
@@ -529,7 +671,7 @@
     $("odds-title").textContent = odds.sureBy == null ? "This date needs some luck" : odds.sureBy === route.months ? `Fairly sure by ${by(odds.sureBy)}` : `Plan for ${by(route.months)}, count on ${by(odds.sureBy)}`;
     $("odds-text").textContent = oddsText();
     $("odds-link").textContent = `${Math.round(odds.onTime * 100)}% chance of being on time`;
-    draw("fan", G.fan, { labels, low: odds.low, middle: odds.middle, high: odds.high, plan: scores, target }, still);
+    draw("fan", G.fan, { labels, low: odds.low, middle: odds.middle, high: odds.high, samples: odds.samples, plan: scores, target }, still);
     draw("chance", G.odds, { labels, by: odds.by, mark: route.months }, still);
   }
 
@@ -666,9 +808,9 @@
     const most = Math.max(...w.extra.map((s) => s.amount), 1);
     const here = W.slabFor(start.score);
     const there = W.slabFor(route.score);
-    $("slabs").innerHTML = w.extra.map((s) => `<div class="slab">
+    draw("slabs", (box) => (box.innerHTML = w.extra.map((s) => `<div class="slab">
       <div><span>${s.label}${here?.min === s.min ? "<em>You today</em>" : ""}${there?.min === s.min && there !== here ? "<em>After your route</em>" : ""}</span><span>${s.rate}%</span></div>
-      <div class="line"><i style="width:${((s.amount / most) * 72).toFixed(1)}%"></i><b>${s.amount ? lakh(s.amount) : "None"}</b></div></div>`).join("");
+      <div class="line"><i style="width:${((s.amount / most) * 72).toFixed(1)}%"></i><b>${s.amount ? lakh(s.amount) : "None"}</b></div></div>`).join("")));
   }
 
   /* ---------- report check ---------- */
@@ -714,6 +856,7 @@
   function render() {
     stopPlaying();
     renderLead();
+    renderPlastic();
     renderDial();
     drawChart(true);
     renderMonth();
@@ -724,6 +867,7 @@
   }
 
   function selectMonth(m, focus) {
+    $("directions").style.setProperty("--from", m < state.month ? "-28px" : "28px");
     state.month = m;
     view.dial = m;
     renderDial();
@@ -886,6 +1030,13 @@
     renderProgress(actions(view.route.steps[state.month - 1]));
     if (e.target.checked && !$("directions").querySelector("input:not(:checked)")) celebrate(document.querySelector(".progress"));
   };
+  $("days").onclick = (e) => {
+    const cell = e.target.closest("[data-day]");
+    if (!cell) return;
+    $("days").querySelectorAll("[aria-pressed]").forEach((c) => c.removeAttribute("aria-pressed"));
+    cell.setAttribute("aria-pressed", "true");
+    $("day-note").textContent = dayNotes[cell.dataset.day];
+  };
   $("theme").onclick = switchTheme;
   $("play").onclick = play;
   $("pdf").onclick = async () => {
@@ -974,9 +1125,16 @@
   choose("riya", samples.riya);
   // Highlight the section being read.
   const links = [...document.querySelectorAll("nav a")];
+  function markSection(hash) {
+    links.forEach((a) => a.toggleAttribute("aria-current", a.hash === hash));
+    const link = links.find((a) => a.hash === hash);
+    Object.assign($("pill").style, { width: `${link.offsetWidth}px`, height: `${link.offsetHeight}px`, transform: `translate(${link.offsetLeft}px, ${link.offsetTop}px)` });
+    const nav = link.parentElement;
+    nav.scrollTo({ left: link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2, behavior: calm.matches ? "auto" : "smooth" });
+  }
   const spy = new IntersectionObserver(
     (entries) => {
-      for (const e of entries) if (e.isIntersecting) links.forEach((a) => a.toggleAttribute("aria-current", a.hash === `#${e.target.id}`));
+      for (const e of entries) if (e.isIntersecting) markSection(`#${e.target.id}`);
     },
     { rootMargin: "-30% 0px -65% 0px" },
   );
@@ -987,7 +1145,7 @@
     if ($("chart").clientWidth === width) return;
     width = $("chart").clientWidth;
     drawChart();
-    drawCash(true);
+    drawMonthCharts(true);
     renderPoints(true);
     showOdds(true);
   });

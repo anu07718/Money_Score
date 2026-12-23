@@ -24,6 +24,9 @@ npm test
 | **Directions** | A dated checklist: pay this much, to this card, by this day, and why |
 | **Rerouting** | "I miss an EMI", "I get a bonus": a new route and arrival date at once |
 | **Odds** | The chance of really arriving on time, and how much money to keep aside to be fairly sure |
+| **Rupee curve** | What each extra rupee does to the score this month, and where more money stops helping |
+| **What would hurt most** | How many months a missed EMI, three loan applications or a closed card would cost |
+| **Money flow and calendar** | Where the month's money goes, and which days matter |
 | **Points** | How many points each action earns, split fairly |
 | **Savings** | What the better score is worth in rupees on a home loan |
 | **Report check** | Finds duplicate loans, wrong balances and loans that aren't yours, and writes the complaint |
@@ -72,6 +75,10 @@ flowchart LR
 | How likely is the date? | **Monte Carlo simulation**, replanning every month, with the same luck for every plan compared | A single best-case date hides the risk | `src/insight.js` |
 | Which moves, in which month? | **Multi-criteria shortest path** on a month-by-month graph, with **Pareto pruning** and a **bitmask** of one-off moves already used | "Fast" and "cheap" conflict, so there is no single best path | `src/route.js` |
 
+### Why the rupee curve matters
+
+In Riya's third month, raising the extra payment from ₹5,400 to ₹5,800 adds about 11 points. The next ₹7,000 or so adds nothing. A rule like "pay as much as you can" misses this. The curve is the planner run again for 41 different amounts.
+
 ### The useful trick in the knapsack
 
 A score depends on each card's utilisation *and* on utilisation across all cards. That second part links every card together, which normally breaks a knapsack. But the overall figure depends only on the **total** paid, and the total is already the DP index `j`:
@@ -115,6 +122,7 @@ This shows the planner is good **under this score model**. It is not evidence ab
 - The route search is compared with trying every combination over three months.
 - Bad events never raise the score or shorten the trip.
 - Points per action always add up to the total gain, and match averaging over every possible order.
+- Money in equals money out in every month's flow chart, and the rupee curve never falls.
 - The odds are repeatable, never fall over time, and get worse in a bumpier life.
 - EMI maths is checked against a published bank figure, and the calendar file against the format's line-length and escaping rules.
 

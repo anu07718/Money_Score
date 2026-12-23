@@ -74,3 +74,24 @@ test("chart ticks are round and stay in range", () => {
   assert.deepEqual(charts.ticks(0, 52000, 4), [0, 20000, 40000]);
   assert.deepEqual(charts.ticks(640, 760, 4), [650, 700, 750]);
 });
+
+test("money in equals money out in every month", () => {
+  for (const { name, routes } of people)
+    for (const s of routes[0].steps) {
+      const { sources, targets } = insight.moneyFlow(s.parent.profile, s.plan);
+      const sum = (list) => list.reduce((t, x) => t + x.amount, 0);
+      assert.ok(Math.abs(sum(sources) - sum(targets)) < 2, `${name} month ${s.month}`);
+    }
+});
+
+test("the rupee curve never falls and passes through the plan", () => {
+  for (const { name, routes } of people)
+    for (const s of routes[0].steps) {
+      const curve = insight.rupeeCurve(s.parent.profile, s.move);
+      curve.forEach((c, i) => i && assert.ok(c.extra > curve[i - 1].extra && c.score >= curve[i - 1].score - 1e-6, `${name} month ${s.month}`));
+      const reachable = curve.filter((c) => c.extra <= s.plan.extra + 1e-6).at(-1);
+      assert.ok(Math.abs(reachable.score - s.score) < 1.5, `${name} month ${s.month}: ${reachable.score} and ${s.score}`);
+      const best = insight.bestStep(curve);
+      if (best) assert.ok(best.points <= curve.at(-1).score - curve[0].score + 1e-6);
+    }
+});

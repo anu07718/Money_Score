@@ -17,6 +17,7 @@
   <div class="bar">
     <strong class="brand">Money Score</strong>
     <nav aria-label="Sections">
+      <i id="pill" aria-hidden="true"></i>
       <a href="#route">Route</a>
       <a href="#month">Directions</a>
       <a href="#points">Points</a>
@@ -38,6 +39,19 @@
         <h1 id="headline" aria-live="polite"></h1>
         <p id="subline"></p>
       </div>
+      <button type="button" id="plastic" aria-label="Your card. Select to flip it.">
+        <span class="spin">
+          <span class="face front">
+            <span class="row-top"><b>Money Score</b><i class="chip"></i></span>
+            <span class="digits" id="card-digits"></span>
+            <span class="row-end"><span><small>Name</small><span id="card-name"></span></span><span><small>Arrives</small><span id="card-date"></span></span></span>
+          </span>
+          <span class="face back">
+            <span class="stripe"></span>
+            <span class="note"><small id="card-when"></small><span id="card-next"></span></span>
+          </span>
+        </span>
+      </button>
       <div class="goal">
         <div id="dial"></div>
         <label for="target">Target score <output id="target-out" for="target"></output></label>
@@ -89,9 +103,25 @@
           <div id="cards"></div>
         </aside>
       </div>
-      <div class="chart-block">
-        <h3>Money in the bank, day by day</h3>
-        <div id="cash" class="chart"></div>
+      <div class="grid-2">
+        <div id="rupee-block">
+          <h3>What each extra rupee buys this month</h3>
+          <p class="sub" id="rupee-text"></p>
+          <div id="rupee" class="chart"></div>
+        </div>
+        <div>
+          <h3>Where this month’s money goes</h3>
+          <div id="flow" class="chart"></div>
+        </div>
+        <div>
+          <h3>Your month at a glance</h3>
+          <div id="days" class="chart"></div>
+          <p id="day-note" aria-live="polite"></p>
+        </div>
+        <div>
+          <h3>Money in the bank, day by day</h3>
+          <div id="cash" class="chart"></div>
+        </div>
       </div>
     </section>
 
@@ -132,6 +162,11 @@
           <h3>Chance of having arrived, by month</h3>
           <div id="chance" class="chart"></div>
         </div>
+      </div>
+      <div class="chart-block" id="impact-block">
+        <h3>What would hurt most?</h3>
+        <p class="sub" id="impact-text"></p>
+        <div id="impact" class="chart"></div>
       </div>
       <div class="chart-block">
         <h3>What if you keep some money aside?</h3>
