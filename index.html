@@ -4,21 +4,31 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Money Score</title>
-  <meta name="description" content="Turn-by-turn directions to a better credit score.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M6 30V14a10 10 0 0 1 20 0v16z' fill='%23fff' stroke='%23123'/%3E%3Cpath d='M6 16v-2a10 10 0 0 1 20 0v2z' fill='%23ffc629'/%3E%3C/svg%3E">
+  <meta name="description" content="Turn-by-turn directions to a better credit score: which rupee goes to which card, by which date.">
+  <meta property="og:title" content="Money Score">
+  <meta property="og:description" content="Turn-by-turn directions to a better credit score.">
+  <meta name="theme-color" content="#b8123f">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 30V14a11 11 0 0 1 22 0v16z' fill='%23b8123f'/%3E%3Cpath d='M9 26v-9h14v9z' fill='%23fff'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="band sign">
-    <nav>
-      <strong class="brand">Money Score</strong>
-      <div class="nav-tools">
-        <label for="person">Sample</label>
-        <select id="person"></select>
-        <button type="button" id="edit" class="solid">Use my numbers</button>
-      </div>
+  <a class="skip" href="#month">Skip to this month’s directions</a>
+  <div class="bar">
+    <strong class="brand">Money Score</strong>
+    <nav aria-label="Sections">
+      <a href="#route">Route</a>
+      <a href="#month">Directions</a>
+      <a href="#worth">Savings</a>
+      <a href="#report">Report check</a>
+      <a href="#how">How it works</a>
     </nav>
+    <div class="nav-tools">
+      <select id="person" aria-label="Whose numbers to show"></select>
+      <button type="button" id="edit" class="solid">My numbers</button>
+    </div>
+  </div>
 
+  <header class="band hero" id="route">
     <div class="lead">
       <div>
         <h1 id="headline" aria-live="polite"></h1>
@@ -30,7 +40,10 @@
       </div>
     </div>
 
-    <div id="routes" class="routes" role="group" aria-label="Choose a route"></div>
+    <div class="choices">
+      <div id="routes" class="routes" role="group" aria-label="Choose a route"></div>
+      <a id="worth-link" href="#worth"></a>
+    </div>
     <figure>
       <div id="chart"></div>
       <figcaption id="chart-note"></figcaption>
@@ -43,17 +56,24 @@
   </header>
 
   <main>
-    <section class="band month" aria-labelledby="month-title">
-      <div class="month-head">
-        <h2 id="month-title"></h2>
+    <section class="band" id="month" aria-labelledby="month-title">
+      <div class="head">
+        <div>
+          <h2 id="month-title"></h2>
+          <p id="month-sub"></p>
+        </div>
         <div class="stepper">
           <button type="button" id="prev" aria-label="Previous month">‹</button>
           <button type="button" id="next" aria-label="Next month">›</button>
+          <button type="button" id="calendar" class="solid">Add to calendar</button>
         </div>
       </div>
       <p id="alert" role="status"></p>
       <div class="columns">
-        <ol id="directions"></ol>
+        <div>
+          <div class="progress"><span id="progress-text" aria-live="polite"></span><div><i id="progress-bar"></i></div></div>
+          <ol id="directions"></ol>
+        </div>
         <aside>
           <h3>What the bureau will see</h3>
           <div id="cards"></div>
@@ -61,7 +81,46 @@
       </div>
     </section>
 
-    <section class="band how">
+    <section class="band tint" id="worth" aria-labelledby="worth-title">
+      <div class="columns even">
+        <div>
+          <h2 id="worth-title"></h2>
+          <p id="worth-text" class="big"></p>
+          <div class="loan">
+            <label for="loan-amount">Home loan (₹)<input type="number" id="loan-amount" min="100000" max="100000000" step="100000" inputmode="numeric"></label>
+            <label for="loan-years">Years<input type="number" id="loan-years" min="1" max="30" step="1" inputmode="numeric"></label>
+          </div>
+        </div>
+        <div>
+          <h3>Extra interest compared with a score of 800</h3>
+          <div id="slabs"></div>
+          <p class="fine">SBI home loan, salaried, lowest rate in each slab, <a href="https://ambak.com/home-loans/sbi-home-loans/interestrate" rel="noopener">as listed by Ambak in November 2026</a>. Rates change often, so check with the bank.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="report" aria-labelledby="report-title">
+      <div class="head">
+        <div>
+          <h2 id="report-title"></h2>
+          <p>Add the accounts from your credit report. Money Score looks for duplicates, wrong balances and loans that aren’t yours, then writes the complaint.</p>
+        </div>
+        <button type="button" id="edit-report" class="quiet">Edit accounts</button>
+      </div>
+      <div class="columns even">
+        <ul id="issues"></ul>
+        <div id="letter-box">
+          <div class="letter-head">
+            <h3>Your complaint, ready to send</h3>
+            <button type="button" id="copy" class="solid">Copy</button>
+          </div>
+          <pre id="letter" tabindex="0"></pre>
+          <p id="deadline"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band tint" id="how">
       <h2>How the route is found</h2>
       <div class="three">
         <div>
@@ -81,7 +140,7 @@
         <summary>Month-by-month table</summary>
         <div class="scroll"><table id="table"></table></div>
       </details>
-      <p class="fine">These are estimates. Bureaus such as CIBIL do not publish their formulas, so Money Score starts from your real score and predicts the change using commonly reported weights: payment history 30%, credit use 25%, type and age of credit 25%, other 20%. It assumes only half of any improvement shows up each month. Your numbers stay in this browser. This is not financial advice.</p>
+      <p class="fine">Scores here are estimates. Bureaus such as CIBIL do not publish their formulas, so Money Score starts from your real score and predicts the change using commonly reported weights: payment history 30%, credit use 25%, type and age of credit 25%, other 20%. It assumes only half of any improvement shows up each month. Your numbers stay in this browser. This is not financial advice.</p>
     </section>
   </main>
 
@@ -91,16 +150,23 @@
         <h2 id="editor-title">Your numbers</h2>
         <button type="button" id="close" aria-label="Close">×</button>
       </div>
+      <div id="steps" role="group" aria-label="Steps"></div>
       <div id="fields"></div>
       <div class="dialog-foot">
+        <button type="button" id="back" class="quiet">Back</button>
+        <button type="button" id="forward" class="quiet">Next</button>
         <button type="submit" class="solid">Find my route</button>
       </div>
     </form>
   </dialog>
+  <p id="toast" role="status"></p>
 
   <script src="src/score.js"></script>
   <script src="src/month.js"></script>
   <script src="src/route.js"></script>
+  <script src="src/money.js"></script>
+  <script src="src/report.js"></script>
+  <script src="src/calendar.js"></script>
   <script src="src/profiles.js"></script>
   <script src="src/app.js"></script>
 </body>

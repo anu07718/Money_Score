@@ -14,6 +14,23 @@ Run the tests with Node 20 or newer:
 npm test
 ```
 
+## What it does
+
+| Feature | What the user gets |
+|---|---|
+| **Route** | The fastest and cheapest way to a target score, month by month |
+| **Directions** | A dated checklist: pay this much, to this card, by this day, and why |
+| **Rerouting** | "I miss an EMI", "I get a bonus": a new route and arrival date at once |
+| **Savings** | What the better score is worth in rupees on a home loan |
+| **Report check** | Finds duplicate loans, wrong balances and loans that aren't yours, and writes the complaint |
+| **Calendar** | Every payment as a reminder in any calendar app (`.ics`) |
+
+### What makes it different
+
+Score checks, tips and what-if simulators already exist: [OneScore](https://freo.money/credit/best-credit-score-check-apps/) and [Credit Karma](https://www.creditkarma.com/tools/credit-score-simulator) both offer a simulator. A simulator answers "what happens if I do X?". Money Score answers the question before it: **"what should I do, with the money I have, and when?"**
+
+The report check exists because of one easily missed rule. If an error is not fixed within 30 days, the borrower is owed ₹100 a day, but only if the complaint included [a bank account or UPI ID](https://www.indusind.bank.in/content/dam/indusind-corporate/Other/important-circulars/statutory-display/FAQ-on-Bureau-Data-Reporting-Customer-Dispute.pdf). The drafted complaint asks for it.
+
 ## The problem
 
 Most credit apps show a score and a list of tips such as "keep utilisation under 30%". That leaves the hard question open: *I have ₹13,500 to spare this month and three cards. What exactly do I do?*
@@ -39,6 +56,7 @@ flowchart LR
 |---|---|---|---|
 | How much can I spend by day *d* without missing a later bill? | **Suffix minimum** over the running cash balance, 60 days ahead, then **binary search** for the first day a payment is safe | One pass, O(days). The result never decreases, so it can be searched | `src/month.js` |
 | Which card gets which rupee, and by when? | **Multiple-choice knapsack with deadlines** (dynamic programming) | Bands make greedy choices fail | `src/month.js` |
+| Is this the same loan listed twice? | **Union-find** over pairs matched by **edit distance**, amount and date | If A matches B and B matches C, all three are one loan, even when A and C look different | `src/report.js` |
 | Which moves, in which month? | **Multi-criteria shortest path** on a month-by-month graph, with **Pareto pruning** and a **bitmask** of one-off moves already used | "Fast" and "cheap" conflict, so there is no single best path | `src/route.js` |
 
 ### The useful trick in the knapsack
@@ -75,13 +93,16 @@ This shows the planner is good **under this score model**. It is not evidence ab
 - 500 random people: extra payments never cause a missed bill, this month or next. This test caught a real bug, where next month's minimum due could be higher than forecast.
 - The route search is compared with trying every combination over three months.
 - Bad events never raise the score or shorten the trip.
+- EMI maths is checked against a published bank figure, and the calendar file against the format's line-length and escaping rules.
 
 ## Limits
 
 - **Scores are estimates.** Bureaus do not publish their formulas. The model uses [commonly reported weights](https://www.bankbazaar.com/cibil/cibil-credit-score.html) (payment history 30%, exposure 25%, type and age 25%, other 20%). The bands and point values inside each factor are my assumptions. It starts from the real score you enter and only predicts the change.
 - It assumes half of any improvement shows up each month, while drops land at once.
 - The route search keeps at most 24 candidates a month, so it is a beam search: strong, not provably optimal.
-- Months are treated as 30 days, and a limit increase is assumed to be approved.
+- Home loan rates are SBI's lowest per slab, [as listed by an aggregator in November 2026](https://ambak.com/home-loans/sbi-home-loans/interestrate). They change often and live in one table in `src/money.js`.
+- Accounts for the report check are typed in by hand for now.
+- Months are treated as 30 days when planning, and a limit increase is assumed to be approved.
 - The RBI has [moved lenders towards weekly reporting](https://www.business-standard.com/finance/news/rbi-extends-credit-information-reporting-norms-july-1-2026-125120401312_1.html). If your bank reports on other days, enter that day as the statement day.
 - This is a prototype, not financial advice.
 
@@ -89,7 +110,7 @@ This shows the planner is good **under this score model**. It is not evidence ab
 
 1. Read cards, dates and balances from a bureau report or the Account Aggregator network, with consent, instead of typing them in.
 2. Compare predictions with the next real score and adjust the model for each person.
-3. Send a reminder on the morning of each payment, with a UPI link.
+3. Send reminders on WhatsApp with a UPI link, so paying takes one tap.
 
 ## Files
 
@@ -99,9 +120,12 @@ styles.css            look
 src/score.js          score model
 src/month.js          one month: cash flow, knapsack
 src/route.js          many months: route search, rerouting
+src/money.js          what a score is worth on a home loan
+src/report.js         report check and complaint letter
+src/calendar.js       real dates and the calendar file
 src/profiles.js       sample people
 src/app.js            drawing and the editor
-test/engine.test.js   tests
+test/                 tests
 scripts/compare.js    planner against the usual way
 ```
 
