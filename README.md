@@ -2,6 +2,8 @@
 
 **Google Maps for your credit score.** Tell it where you are (648) and where you want to be (750). It gives you turn-by-turn directions: which rupee goes to which card, by which date, and when you will arrive. If life goes wrong, it reroutes.
 
+**[Try it live: money-score.vercel.app](https://money-score.vercel.app)**
+
 ![Money Score showing a five-month route from 648 to 750](docs/screenshot.png)
 
 ## Run it
