@@ -1,9 +1,11 @@
 /* The page: state, drawing and the editor. All maths lives in the other files. */
 (function () {
-  const { route: R, month: M, score: S, money: W, report: C, calendar: K, samples } = globalThis.MoneyScore;
+  const { route: R, month: M, score: S, money: W, report: C, calendar: K, insight: I, charts: G, pdf: P, samples } = globalThis.MoneyScore;
   const $ = (id) => document.getElementById(id);
   const STORE = "money-score-profile";
   const DONE = "money-score-done";
+  const THEME = "money-score-theme";
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
   const esc = (x) => String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const rs = (x) => "₹" + Math.round(x).toLocaleString("en-IN");
@@ -47,7 +49,7 @@
     bonus: "I get a ₹20,000 bonus",
   };
 
-  const state = { person: "riya", input: null, events: new Set(), pick: 0, month: 1, done: new Set(load(DONE) || []), loan: { amount: 3000000, years: 20 } };
+  const state = { person: "riya", input: null, events: new Set(), pick: 0, month: 1, life: "normal", done: new Set(load(DONE) || []), loan: { amount: 3000000, years: 20 } };
   let view = null; // everything computed from state
 
   /* ---------- compute ---------- */
@@ -72,6 +74,7 @@
     view.route = route;
     view.scores = [view.start.score, ...route.steps.map((s) => s.score)];
     view.usual = route.months && view.start.cards.length ? R.usualJourney(view.start, route, view.target) : null;
+    view.dial = route.months;
     state.month = Math.min(Math.max(1, state.month), Math.max(1, route.months));
     render();
   }
@@ -119,6 +122,7 @@
 
     const saving = W.worth(view.start.score, route.score, state.loan.amount, state.loan.years).saving;
     $("worth-link").textContent = show && saving > 0 ? `Saves about ${lakh(saving)} on a home loan` : "";
+    $("play").hidden = $("pdf").hidden = !route.months;
 
     $("events").innerHTML = Object.entries(EVENT_LABELS).map(([key, label]) => {
       const possible = R.EVENTS[key].can(state.input);
@@ -128,8 +132,10 @@
 
   /* ---------- chart ---------- */
 
-  function drawChart() {
+  /** The main chart. It only plays its entrance when the route itself is new. */
+  function drawChart(fresh) {
     const box = $("chart");
+    box.classList.toggle("still", !fresh);
     const { scores, usual, target, route } = view;
     if (!route.months) {
       box.innerHTML = "";
@@ -154,17 +160,18 @@
 
     // Kilometre stones: one per month, thinned out when there is no room.
     const every = Math.ceil((small ? 37 : 50) / (x(1) - x(0)));
+    const pop = (m) => `class="pop-in" style="animation-delay:${Math.round(200 + (m / route.months) * 1300)}ms"`;
     const stone = (s, m) => {
       const chosen = m === state.month;
       const label = m ? `Month ${m}, estimated score ${Math.round(s)}` : `Today, score ${Math.round(s)}`;
       const full = m === 0 || m === route.months || chosen || (m % every === 0 && route.months - m >= every && Math.abs(m - state.month) >= every);
       const at = `transform="translate(${x(m).toFixed(1)},${y(s).toFixed(1)}) scale(${size})"`;
       const attrs = m ? `class="stone" data-month="${m}" tabindex="0" role="button" aria-pressed="${chosen}" aria-label="${label}"` : `role="img" aria-label="${label}"`;
-      if (!full) return `<g ${attrs} ${at}><circle r="14" fill="transparent"/><circle class="ring" r="6" fill="#fff" stroke="var(--brand)" stroke-width="2"/></g>`;
-      return `<g ${attrs} ${at}>
-        <path class="ring" d="M-21,24V-8a21,19 0 0 1 42,0V24z" fill="#fff" stroke="var(--brand)" stroke-width="3"/>
+      if (!full) return `<g ${attrs} ${at}><g ${pop(m)}><circle r="14" fill="transparent"/><circle class="ring" r="6" fill="var(--panel)" stroke="var(--s1)" stroke-width="2"/></g></g>`;
+      return `<g ${attrs} ${at}><g ${pop(m)}>
+        <path class="ring" d="M-21,24V-8a21,19 0 0 1 42,0V24z" fill="var(--panel)" stroke="var(--s1)" stroke-width="3"/>
         <path d="M-19.5,-3V-8a19.5,17.5 0 0 1 39,0V-3z" fill="var(--cap)"/>
-        <text y="15" text-anchor="middle" font-size="16" font-weight="800" fill="var(--ink)">${Math.round(s)}</text></g>`;
+        <text y="15" text-anchor="middle" font-size="16" font-weight="800" fill="var(--ink)">${Math.round(s)}</text></g></g>`;
     };
     const ticks = [];
     const tickEvery = Math.ceil((small ? 34 : 62) / (x(1) - x(0)));
@@ -172,19 +179,20 @@
 
     box.innerHTML = `
       <svg viewBox="0 0 ${width} ${height}" height="${height}" role="group" aria-label="Estimated score by month">
-        <line x1="0" x2="${width}" y1="${y(target)}" y2="${y(target)}" stroke="var(--on-brand)" stroke-width="1.5" stroke-dasharray="6 4"/>
-        <text x="0" y="${y(target) - 9}" font-size="16" font-weight="700" fill="var(--on-brand)">Target ${target}</text>
-        ${ticks.map((m) => `<text x="${x(m)}" y="${height - 6}" text-anchor="middle" font-size="15" fill="var(--on-brand-soft)">${m === 0 ? "Today" : date(K.arrival(view.begins, view.start.startDay, m), { month: "short" })}</text>`).join("")}
+        <line x1="0" x2="${width}" y1="${y(target)}" y2="${y(target)}" stroke="var(--hero-soft)" stroke-width="1.5" stroke-dasharray="6 4"/>
+        <text x="0" y="${y(target) - 9}" font-size="16" font-weight="700" fill="var(--ink)">Target ${target}</text>
+        ${ticks.map((m) => `<text x="${x(m)}" y="${height - 6}" text-anchor="middle" font-size="15" fill="var(--hero-soft)">${m === 0 ? "Today" : date(K.arrival(view.begins, view.start.startDay, m), { month: "short" })}</text>`).join("")}
         ${compare ? `<path d="${path(shown)}" fill="none" stroke="var(--usual)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-          <circle cx="${x(last)}" cy="${y(shown[last])}" r="5" fill="var(--usual)" stroke="var(--brand)" stroke-width="2"/>
-          ${small ? "" : `<text x="${x(last) + 12}" y="${y(shown[last]) + 5}" font-size="15" fill="var(--on-brand-soft)">Usual way</text>`}` : ""}
-        <path d="${path(scores)}" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
-        <line id="cross" y1="${pad.t}" y2="${height - pad.b}" stroke="var(--on-brand-soft)" visibility="hidden"/>
+          <circle cx="${x(last)}" cy="${y(shown[last])}" r="5" fill="var(--usual)" stroke="var(--hero)" stroke-width="2"/>
+          ${small ? "" : `<text x="${x(last) + 12}" y="${y(shown[last]) + 5}" font-size="15" fill="var(--hero-soft)">Usual way</text>`}` : ""}
+        <path class="draw" pathLength="1" d="${path(scores)}" fill="none" stroke="var(--s1)" stroke-width="5" stroke-linejoin="round"/>
+        <line id="cross" y1="${pad.t}" y2="${height - pad.b}" stroke="var(--hero-soft)" visibility="hidden"/>
         ${scores.map(stone).join("")}
+        <g class="traveller" style="offset-path:path('${path(scores)}')"><circle r="17" fill="var(--s1)" opacity="0.3"/><circle r="8" fill="var(--s1)" stroke="var(--panel)" stroke-width="3"/></g>
       </svg><div class="tip" hidden></div>`;
 
     $("chart-note").textContent = compare
-      ? `White: your route. Pink: the same share of spare cash, paid on due dates, highest interest first. ` +
+      ? `Thick line: your route. Thin line: the same share of spare cash, paid on due dates, highest interest first. ` +
         `Card interest over your ${months(route.months)}: about ${rs(route.steps[route.months - 1].profile.interest || 0)} against ${rs(usual.interest)}.`
       : "Select a stone to see that month’s directions.";
 
@@ -319,7 +327,7 @@
     const cards = step.profile.cards.map((c) => ({ name: c.name, limit: c.limit, was: plan.withoutExtra[c.id] ?? 0, now: plan.reported[c.id] ?? 0 }));
     if (cards.length > 1)
       cards.push({
-        name: "All cards together",
+        name: "All cards together", all: true,
         limit: cards.reduce((s, c) => s + c.limit, 0),
         was: cards.reduce((s, c) => s + c.was, 0),
         now: cards.reduce((s, c) => s + c.now, 0),
@@ -331,14 +339,307 @@
           const was = c.was / c.limit;
           const now = c.now / c.limit;
           const saved = Math.round(was * 100) !== Math.round(now * 100);
-          return `<div class="meter"><div><b>${esc(c.name)}</b><span>${saved ? `${pct(was)} → ` : ""}<b>${pct(now)}</b> used</span></div>
-            <div class="track" title="${rs(c.now)} of ${rs(c.limit)}"><i class="cut" style="width:${wide(was)}"></i><i style="width:${wide(now)}"></i>${edges.map((e) => `<u style="left:${wide(e)}"></u>`).join("")}</div></div>`;
+          return `<div class="plastic"><div>${c.all ? "" : '<i class="chip"></i>'}<b>${esc(c.name)}</b><span class="use">${saved ? `${pct(was)} → ` : ""}<b>${pct(now)}</b> used</span></div>
+            <div class="track"><i class="cut" style="width:${wide(was)}"></i><i data-to="${wide(now)}" style="width:${wide(was)}"></i>${edges.map((e) => `<u style="left:${wide(e)}"></u>`).join("")}</div>
+            <small>${rs(c.now)} of ${rs(c.limit)}</small></div>`;
         }).join("") +
         `<div class="scale">${edges.map((e) => `<span style="left:${wide(e)}">${pct(e)}</span>`).join("")}</div>
         <p><span class="key"></span>Removed by paying before the statement date. The score moves when a bar drops past a gap.</p>`
       : "<p>No cards yet, so there is no credit use to report. A small, well-used card builds history faster than a loan alone.</p>";
     $("cards").insertAdjacentHTML("beforeend",
       `<p>Extra paid this month: <b>${rs(plan.extra)}</b>. Left in the bank at month end: <b>${rs(Math.max(0, plan.carry))}</b>.</p>`);
+    // Start each bar where it would have been, then let the payments drain it.
+    $("cards").offsetWidth;
+    $("cards").querySelectorAll("[data-to]").forEach((bar) => (bar.style.width = bar.dataset.to));
+    drawCash();
+  }
+
+  /** Charts below the fold hold their entrance until they are scrolled into view. */
+  const arriving = new IntersectionObserver((entries) => {
+    for (const e of entries)
+      if (e.isIntersecting) {
+        e.target.classList.remove("wait");
+        arriving.unobserve(e.target);
+      }
+  }, { threshold: 0.25 });
+  function draw(id, chart, data, still) {
+    const box = $(id);
+    box.classList.toggle("still", Boolean(still));
+    box.classList.add("wait");
+    chart(box, data);
+    arriving.unobserve(box);
+    arriving.observe(box);
+  }
+
+  function drawCash(still) {
+    const step = view.route.steps[state.month - 1];
+    if (!step) return;
+    const { startDay, cushion } = view.start;
+    const p = step.parent.profile;
+    const names = Object.fromEntries([...step.profile.cards, ...step.profile.loans].map((a) => [a.id, a.name]));
+    const days = M.balanceByDay(p, step.plan).map((balance, d) => ({
+      balance,
+      label: dayMonth(K.dateOf(view.begins, startDay, state.month, d)),
+      notes: [
+        ...p.income.filter((i) => M.offsetOf(i.day, startDay) === d).map((i) => `+ ${rs(i.amount)} income`),
+        ...step.plan.payments.filter((x) => x.day === d).map((x) => `− ${rs(x.amount)} ${x.type === "deposit" ? "fixed deposit" : names[x.id] || ""}`),
+      ],
+    }));
+    draw("cash", G.cash, { days, cushion: cushion || 0 }, still);
+  }
+
+  /* ---------- the dial ---------- */
+
+  const DIAL = { lo: 300, hi: 900, now: null, frame: 0 };
+  function renderDial() {
+    const { scores, target, start, route } = view;
+    const m = view.dial;
+    const value = scores[m];
+    const share = (v) => (Math.min(DIAL.hi, Math.max(DIAL.lo, v)) - DIAL.lo) / (DIAL.hi - DIAL.lo);
+    if (!$("dial").firstChild) {
+      const arc = "M20,130A110,110 0 0 1 240,130";
+      $("dial").innerHTML = `<svg viewBox="0 0 260 148" aria-hidden="true"><path d="${arc}" stroke="var(--hero-deep)"/>
+        <path class="fill" d="${arc}" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1"/>
+        <g class="flag"><line x1="2" x2="36" y1="130" y2="130" stroke="var(--ink)" stroke-width="3"/></g></svg><div class="value"><b></b><span></span></div>`;
+      $("dial").offsetWidth;
+    }
+    $("dial").querySelector(".fill").style.strokeDashoffset = 1 - share(value);
+    $("dial").querySelector(".flag").style.transform = `rotate(${share(target) * 180}deg)`;
+    $("dial").querySelector("span").textContent = m === 0 ? "today" : `${m === route.months ? "on arrival" : `end of month ${m}`}, from ${Math.round(start.score)}`;
+    const text = $("dial").querySelector("b");
+    const from = DIAL.now ?? start.score;
+    const began = performance.now();
+    cancelAnimationFrame(DIAL.frame);
+    DIAL.now = value;
+    if (calm.matches || document.hidden) {
+      text.textContent = Math.round(value);
+      return;
+    }
+    const tween = (t) => {
+      const k = Math.min(1, Math.max(0, (t - began) / 900));
+      text.textContent = Math.round(from + (value - from) * (1 - (1 - k) ** 3));
+      if (k < 1) DIAL.frame = requestAnimationFrame(tween);
+    };
+    text.textContent = Math.round(from);
+    DIAL.frame = requestAnimationFrame(tween);
+  }
+
+  /* ---------- where the points come from ---------- */
+
+  const FACTORS = [["payment", "Paying on time", 180], ["exposure", "Credit use", 150], ["history", "Type and age of credit", 150], ["other", "Recent applications", 120]];
+
+  function pointNames() {
+    const { start, route } = view;
+    const last = route.steps[route.months - 1].profile;
+    const names = { overdue: "Clearing the overdue bill", dispute: "Disputing the wrong late mark", limit: "Higher card limit", secured: "Card against a deposit", other: "Extra to other cards" };
+    for (const c of last.cards) names[`card:${c.id}`] = `Extra to ${c.name}`;
+    const { bills, parts } = I.attribute(start, route);
+    return [...parts.map((p) => ({ name: names[p.key] || p.key, points: p.points })), { name: "Regular bills and time", points: bills }];
+  }
+
+  function renderPoints(still) {
+    const { start, route } = view;
+    $("points").hidden = !route.months;
+    if (!route.months) return;
+    const last = route.steps[route.months - 1].profile;
+    if (!still) view.points = pointNames();
+    draw("waterfall", G.waterfall, { from: start.score, to: route.score, parts: view.points }, still);
+    const [before, after] = [S.factors(start), S.factors(last)];
+    draw("strengths", G.strengths, FACTORS.map(([key, name, most]) => ({ name, before: before[key] / most, after: after[key] / most })), still);
+
+    const stages = [start, ...route.steps.map((s) => s.profile)];
+    const owed = last.cards
+      .map((c) => ({ name: c.name, values: stages.map((p) => Math.max(0, p.cards.find((x) => x.id === c.id)?.balance || 0)) }))
+      .sort((a, b) => b.values[0] - a.values[0]);
+    const series = owed.length > 4
+      ? [...owed.slice(0, 3), { name: "Other cards", values: stages.map((_, i) => owed.slice(3).reduce((s, c) => s + c.values[i], 0)) }]
+      : owed;
+    $("debt-block").hidden = !series.some((c) => c.values.some((v) => v > 0));
+    if (!$("debt-block").hidden) draw("debt", G.debt, { labels: monthLabels(route.months + 1), series }, still);
+  }
+
+  const monthLabels = (n) => Array.from({ length: n }, (_, m) => (m ? date(K.arrival(view.begins, view.start.startDay, m), { month: "short" }) : "Today"));
+
+  /* ---------- how sure is the date ---------- */
+
+  let job = 0;
+  /** Works through slices without blocking the page. Stops if a newer job has begun. */
+  function inBackground(id, work, done) {
+    setTimeout(() => {
+      if (id !== job) return;
+      const result = work();
+      if (result) done(result);
+      else inBackground(id, work, done);
+    });
+  }
+
+  function renderOdds() {
+    const { start, route, target, reachable } = view;
+    const id = ++job;
+    const show = reachable && route.months > 0;
+    view.odds = null;
+    $("odds").hidden = !show;
+    $("odds-link").textContent = "";
+    document.querySelectorAll("[data-life]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.life === state.life));
+    if (!show) return;
+    $("odds-title").textContent = "How sure is this date?";
+    $("odds-text").textContent = "Living through your plan 300 times…";
+    $("cushions").innerHTML = "";
+    const l = I.LIFE[state.life];
+    $("odds-note").textContent = `Each month in a ${state.life} life has a ${pct(l.cost)} chance of a surprise cost (5 to 25% of income), ${pct(l.late)} of a late salary, ${pct(l.splurge)} of overspending on a card, and a request for a higher limit is refused ${pct(l.refuse)} of the time. These rates are assumptions, not measured data. After each surprise the plan is worked out again.`;
+    const options = { life: state.life };
+    inBackground(id, I.simulator(start, route, target, options), (odds) => {
+      view.odds = odds;
+      showOdds();
+      const levels = I.cushionLevels(start);
+      const rows = [];
+      const next = () => {
+        const cushion = levels[rows.length];
+        if (cushion == null) return showCushions(rows);
+        const p = { ...start, cushion };
+        const add = (row) => {
+          rows.push({ cushion, ...row });
+          next();
+        };
+        if (cushion === (start.cushion || 0)) return add({ months: route.months, ...odds, current: true });
+        setTimeout(() => {
+          if (id !== job) return;
+          const best = R.findRoutes(p, target).routes[0];
+          if (!best?.months) return add({ months: null });
+          inBackground(id, I.simulator(p, best, target, options), (o) => add({ months: best.months, ...o }));
+        });
+      };
+      next();
+    });
+  }
+
+  const by = (m) => monthYear(K.arrival(view.begins, view.start.startDay, m));
+
+  function oddsText() {
+    const { odds, route } = view;
+    const half = odds.by.findIndex((x) => x >= 0.5);
+    return `The plan says ${months(route.months)}. In a ${state.life} life it arrives by then ${Math.round(odds.onTime * 100)}% of the time. ` +
+      (odds.sureBy != null ? `You can be fairly sure (80%) by ${by(odds.sureBy)}.` : half >= 0 ? `It is more likely than not by ${by(half)}, but never reaches 80% in the ${odds.by.length - 1} months tested.` : `Fewer than half of the runs arrive in the ${odds.by.length - 1} months tested.`);
+  }
+
+  function showOdds(still) {
+    const { odds, scores, route, target } = view;
+    if (!odds) return;
+    const labels = monthLabels(odds.by.length);
+    $("odds-title").textContent = odds.sureBy == null ? "This date needs some luck" : odds.sureBy === route.months ? `Fairly sure by ${by(odds.sureBy)}` : `Plan for ${by(route.months)}, count on ${by(odds.sureBy)}`;
+    $("odds-text").textContent = oddsText();
+    $("odds-link").textContent = `${Math.round(odds.onTime * 100)}% chance of being on time`;
+    draw("fan", G.fan, { labels, low: odds.low, middle: odds.middle, high: odds.high, plan: scores, target }, still);
+    draw("chance", G.odds, { labels, by: odds.by, mark: route.months }, still);
+  }
+
+  function showCushions(rows) {
+    $("cushions").innerHTML = rows.map((r) => {
+      const text = r.months == null ? `Does not reach ${view.target} in ${R.HORIZON} months.`
+        : `Plan: ${months(r.months)}.` + (!r.by ? "" : r.sureBy != null ? ` Fairly sure: ${months(r.sureBy)}.` : ` Never fairly sure: ${Math.round(r.by[r.by.length - 1] * 100)}% after ${months(r.by.length - 1)}.`);
+      return `<li><b>${r.cushion ? `Keep ${rs(r.cushion)}` : "Keep nothing"}</b><p>${text}</p>${r.current ? '<span class="now">Your plan now</span>' : r.months ? `<button type="button" class="quiet" data-cushion="${r.cushion}">Use this</button>` : "<span></span>"}</li>`;
+    }).join("");
+  }
+
+  /* ---------- PDF ---------- */
+
+  async function downloadPdf() {
+    const { route, start, target, scores, odds, usual } = view;
+    const saving = W.worth(start.score, route.score, state.loan.amount, state.loan.years).saving;
+    const labels = monthLabels(route.months + 1);
+    const doc = await P.build({
+      name: state.input.name,
+      made: fullDate(new Date()),
+      title: $("headline").textContent,
+      summary: $("subline").textContent,
+      facts: [["Today", Math.round(start.score)], ["On arrival", Math.round(route.score)], ["Beyond regular bills", rs(route.money)], saving > 0 ? ["Home loan saving", lakh(saving)] : ["Usual way", usual?.months ? months(usual.months) : "–"]],
+      scores: scores.map((score, i) => ({ score, label: labels[i] })),
+      target,
+      points: view.points,
+      odds: odds ? `${oddsText()} This comes from 300 simulated futures with assumed rates of surprise costs and late salaries.` : "",
+      months: route.steps.map((step) => ({
+        title: `Month ${step.month}: ${Math.round(step.parent.score)} to ${Math.round(step.score)}`,
+        actions: actions(step).map((a) => ({ date: dayMonth(a.date), title: a.title, why: a.why, done: state.done.has(a.key) })),
+      })),
+      letter: $("letter").textContent,
+    });
+    doc.save("money-score-plan.pdf");
+  }
+
+  /* ---------- theme, journey, celebration ---------- */
+
+  const ICONS = {
+    dark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg>',
+    light: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>',
+  };
+  const theme = () => document.documentElement.dataset.theme;
+  function showTheme() {
+    $("theme").innerHTML = ICONS[theme()];
+    $("theme").setAttribute("aria-label", theme() === "dark" ? "Use light theme" : "Use dark theme");
+    $("theme").title = $("theme").getAttribute("aria-label");
+    document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue("--hero").trim();
+  }
+  function switchTheme() {
+    const change = () => {
+      document.documentElement.dataset.theme = theme() === "dark" ? "light" : "dark";
+      showTheme();
+    };
+    const done = () => {
+      try {
+        localStorage.setItem(THEME, theme());
+      } catch {
+        // Not remembered, but it still works for this visit.
+      }
+    };
+    if (!document.startViewTransition || calm.matches) {
+      change();
+      return done();
+    }
+    // The new theme spreads out from the button.
+    const r = $("theme").getBoundingClientRect();
+    const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+    const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    document.startViewTransition(() => {
+      change();
+      done();
+    }).ready.then(() => {
+      document.documentElement.animate(
+        { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`] },
+        { duration: 550, easing: "ease-in-out", pseudoElement: "::view-transition-new(root)" },
+      );
+    }).catch(() => {}); // skipped transitions still change the theme
+  }
+
+  let playing = 0;
+  function stopPlaying() {
+    clearTimeout(playing);
+    playing = 0;
+    $("play").textContent = "Play the journey";
+  }
+  /** Steps through the route: dial, stones, directions and cards move together. */
+  function play() {
+    if (playing) return stopPlaying();
+    $("play").textContent = "Stop";
+    view.dial = 0;
+    renderDial();
+    const go = (m) => {
+      if (m > view.route.months) return stopPlaying();
+      selectMonth(m);
+      playing = setTimeout(go, 1100, m + 1);
+    };
+    playing = setTimeout(go, 900, 1);
+  }
+
+  function celebrate(at) {
+    if (calm.matches) return;
+    const r = at.getBoundingClientRect();
+    for (let i = 0; i < 36; i++) {
+      const bit = document.createElement("i");
+      bit.className = "bit";
+      bit.style.cssText = `left:${r.left + r.width * Math.random()}px;top:${r.top}px;background:var(--s${(i % 4) + 1});--dx:${Math.round(Math.random() * 240 - 120)}px;--dy:${Math.round(Math.random() * 320 - 190)}px;--turn:${Math.round(Math.random() * 720)}deg`;
+      bit.onanimationend = () => bit.remove();
+      document.body.append(bit);
+    }
   }
 
   /* ---------- what it is worth ---------- */
@@ -411,15 +712,21 @@
   }
 
   function render() {
+    stopPlaying();
     renderLead();
-    drawChart();
+    renderDial();
+    drawChart(true);
     renderMonth();
+    renderPoints();
+    renderOdds();
     renderWorth();
     renderTable();
   }
 
   function selectMonth(m, focus) {
     state.month = m;
+    view.dial = m;
+    renderDial();
     drawChart();
     renderMonth();
     if (focus) document.querySelector(`.stone[data-month="${m}"]`)?.focus();
@@ -577,6 +884,34 @@
     save(DONE, [...state.done]);
     e.target.closest("li").classList.toggle("done", e.target.checked);
     renderProgress(actions(view.route.steps[state.month - 1]));
+    if (e.target.checked && !$("directions").querySelector("input:not(:checked)")) celebrate(document.querySelector(".progress"));
+  };
+  $("theme").onclick = switchTheme;
+  $("play").onclick = play;
+  $("pdf").onclick = async () => {
+    $("pdf").disabled = true;
+    $("pdf").textContent = "Making your PDF…";
+    try {
+      await downloadPdf();
+      toast("PDF saved: your route, checklist and complaint letter.");
+    } catch (error) {
+      console.error(error);
+      toast("The PDF could not be made. Check your connection and try again.");
+    }
+    $("pdf").disabled = false;
+    $("pdf").textContent = "Download PDF";
+  };
+  $("life").onclick = (e) => {
+    if (!e.target.dataset.life) return;
+    state.life = e.target.dataset.life;
+    renderOdds();
+  };
+  $("cushions").onclick = (e) => {
+    if (e.target.dataset.cushion == null) return;
+    state.input.cushion = Number(e.target.dataset.cushion);
+    state.pick = 0;
+    compute();
+    toast(`Rerouted, keeping ${rs(state.input.cushion)} aside.`);
   };
   $("calendar").onclick = () => {
     const events = view.route.steps.flatMap(actions).map((a) => ({ date: a.date, title: a.title, note: a.why }));
@@ -622,7 +957,9 @@
   };
   $("chart").addEventListener("click", (e) => {
     const stone = e.target.closest("[data-month]");
-    if (stone) selectMonth(Number(stone.dataset.month));
+    if (!stone) return;
+    stopPlaying();
+    selectMonth(Number(stone.dataset.month));
   });
   $("chart").addEventListener("keydown", (e) => {
     const stone = e.target.closest("[data-month]");
@@ -630,9 +967,10 @@
     e.preventDefault();
     selectMonth(Number(stone.dataset.month), true);
   });
-  $("prev").onclick = () => selectMonth(state.month - 1);
-  $("next").onclick = () => selectMonth(state.month + 1);
+  $("prev").onclick = () => (stopPlaying(), selectMonth(state.month - 1));
+  $("next").onclick = () => (stopPlaying(), selectMonth(state.month + 1));
 
+  showTheme();
   choose("riya", samples.riya);
   // Highlight the section being read.
   const links = [...document.querySelectorAll("nav a")];
@@ -649,6 +987,9 @@
     if ($("chart").clientWidth === width) return;
     width = $("chart").clientWidth;
     drawChart();
+    drawCash(true);
+    renderPoints(true);
+    showOdds(true);
   });
   resize.observe($("chart"));
 })();

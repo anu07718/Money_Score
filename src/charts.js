@@ -1,0 +1,182 @@
+/* Charts. Each function takes a container and plain data, and draws with the page's colour variables. */
+(function (root) {
+  const MS = (root.MoneyScore = root.MoneyScore || {});
+  const esc = (x) => String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const rs = (x) => "₹" + Math.round(x).toLocaleString("en-IN");
+  const short = (x) => (Math.abs(x) >= 1e5 ? `₹${+(x / 1e5).toFixed(1)}L` : Math.abs(x) >= 1000 ? `₹${+(x / 1000).toFixed(1)}K` : rs(x));
+  const line = (points) => points.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join("");
+
+  /** Round tick values covering 0..max or lo..hi. */
+  function ticks(lo, hi, count) {
+    const rough = (hi - lo) / count || 1;
+    const power = 10 ** Math.floor(Math.log10(rough));
+    const size = [1, 2, 5, 10].map((k) => k * power).find((s) => s >= rough);
+    const out = [];
+    for (let v = Math.ceil(lo / size) * size; v <= hi + 1e-9; v += size) out.push(v);
+    return out;
+  }
+
+  /** Shared hover: a guide line and a tooltip for the nearest of `count` positions. */
+  function hover(box, { count, x, top, bottom, html }) {
+    const svg = box.querySelector("svg");
+    svg.insertAdjacentHTML("beforeend", `<line class="guide" y1="${top}" y2="${bottom}" visibility="hidden"/>`);
+    box.insertAdjacentHTML("beforeend", '<div class="tip" hidden></div>');
+    const guide = svg.querySelector(".guide");
+    const tip = box.querySelector(".tip");
+    svg.addEventListener("pointermove", (e) => {
+      const px = e.clientX - svg.getBoundingClientRect().left;
+      let best = 0;
+      for (let i = 1; i < count; i++) if (Math.abs(x(i) - px) < Math.abs(x(best) - px)) best = i;
+      guide.setAttribute("x1", x(best));
+      guide.setAttribute("x2", x(best));
+      guide.setAttribute("visibility", "visible");
+      tip.innerHTML = html(best);
+      tip.hidden = false;
+      const half = tip.offsetWidth / 2;
+      const side = x(best) + half * 2 + 14 < box.clientWidth ? x(best) + half + 12 : x(best) - half - 12;
+      tip.style.left = `${Math.max(half, Math.min(box.clientWidth - half, side))}px`;
+      tip.style.top = `${top}px`;
+    });
+    svg.addEventListener("pointerleave", () => {
+      tip.hidden = true;
+      guide.setAttribute("visibility", "hidden");
+    });
+  }
+
+  const frame = (width, height, label, body) => `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(label)}">${body}</svg>`;
+  const usable = (box) => (box.clientWidth >= 200 ? box.clientWidth : 0);
+
+  /** Bank balance day by day. days: [{ label, balance, notes }] */
+  function cash(box, { days, cushion }) {
+    const width = usable(box);
+    if (!width) return;
+    const height = 230;
+    const pad = { l: 52, r: 12, t: 16, b: 28 };
+    const hi = Math.max(...days.map((d) => d.balance), cushion, 1);
+    const lo = Math.min(0, ...days.map((d) => d.balance));
+    const x = (i) => pad.l + (i / (days.length - 1)) * (width - pad.l - pad.r);
+    const y = (v) => height - pad.b - ((v - lo) / (hi - lo)) * (height - pad.t - pad.b);
+    // A balance holds until the next change, so draw steps rather than slopes.
+    const points = days.flatMap((d, i) => (i ? [[x(i), y(days[i - 1].balance)], [x(i), y(d.balance)]] : [[x(0), y(d.balance)]]));
+    const every = width < 520 ? 7 : 4;
+    box.innerHTML = frame(width, height, "Money in the bank on each day of the month", `
+      ${ticks(lo, hi, 4).map((t) => `<line class="grid" x1="${pad.l}" x2="${width - pad.r}" y1="${y(t)}" y2="${y(t)}"/><text x="${pad.l - 8}" y="${y(t) + 5}" text-anchor="end">${short(t)}</text>`).join("")}
+      ${days.map((d, i) => (i % every === 0 ? `<text x="${x(i)}" y="${height - 6}" text-anchor="${i ? "middle" : "start"}">${esc(d.label)}</text>` : "")).join("")}
+      <path class="wash fade" d="${line(points)}L${x(days.length - 1)},${y(lo)}L${x(0)},${y(lo)}Z" fill="var(--s1)"/>
+      <path class="draw" pathLength="1" d="${line(points)}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>
+      ${cushion > 0 ? `<line class="ref" x1="${pad.l}" x2="${width - pad.r}" y1="${y(cushion)}" y2="${y(cushion)}"/><text class="strong halo" x="${width - pad.r}" y="${y(cushion) - 7}" text-anchor="end">Keep aside ${rs(cushion)}</text>` : ""}`);
+    hover(box, { count: days.length, x, top: pad.t, bottom: height - pad.b, html: (i) => [`<b>${esc(days[i].label)}</b>`, `${rs(days[i].balance)} in the bank`, ...days[i].notes.map(esc)].join("<br>") });
+  }
+
+  /** Card debt by month, stacked by card. series: [{ name, values }], at most four. */
+  function debt(box, { labels, series }) {
+    const width = usable(box);
+    if (!width) return;
+    const height = 260;
+    const pad = { l: 8, r: 8, t: 26, b: 28 };
+    const totals = labels.map((_, i) => series.reduce((s, c) => s + c.values[i], 0));
+    const hi = Math.max(...totals, 1);
+    const slot = (width - pad.l - pad.r) / labels.length;
+    const bar = Math.min(24, slot * 0.6);
+    const x = (i) => pad.l + slot * (i + 0.5);
+    const scale = (height - pad.t - pad.b) / hi;
+    const every = Math.ceil(46 / slot);
+    const bars = labels.map((_, i) => {
+      let base = height - pad.b;
+      const parts = series.map((c, k) => {
+        const h = c.values[i] * scale;
+        base -= h;
+        const gap = k ? 2 : 0; // the surface shows between segments
+        return h > gap ? `<rect x="${x(i) - bar / 2}" y="${base}" width="${bar}" height="${Math.max(0.5, h - gap)}" fill="var(--s${k + 1})"/>` : "";
+      });
+      return `<g class="rise" style="animation-delay:${i * 40}ms">${parts.join("")}</g>` +
+        (i % every === 0 || i === labels.length - 1 ? `<text class="strong" x="${x(i)}" y="${base - 7}" text-anchor="middle">${short(totals[i])}</text>` : "");
+    });
+    box.innerHTML = `<div class="legend">${series.map((c, k) => `<span><i style="background:var(--s${k + 1})"></i>${esc(c.name)}</span>`).join("")}</div>` +
+      frame(width, height, "Card debt at the end of each month", `${bars.join("")}
+        <line class="axis" x1="${pad.l}" x2="${width - pad.r}" y1="${height - pad.b}" y2="${height - pad.b}"/>
+        ${labels.map((l, i) => (i % every === 0 ? `<text x="${x(i)}" y="${height - 8}" text-anchor="middle">${esc(l)}</text>` : "")).join("")}`);
+    hover(box, { count: labels.length, x, top: pad.t, bottom: height - pad.b, html: (i) => [`<b>${esc(labels[i])}: ${rs(totals[i])}</b>`, ...series.map((c) => `${esc(c.name)} ${rs(c.values[i])}`)].join("<br>") });
+  }
+
+  /** Likely range of scores against the plan. */
+  function fan(box, { labels, low, middle, high, plan, target }) {
+    const width = usable(box);
+    if (!width) return;
+    const height = 280;
+    const pad = { l: 40, r: 14, t: 18, b: 28 };
+    const last = labels.length - 1;
+    const lo = Math.min(...low, ...plan) - 8;
+    const hi = Math.max(...high, ...plan, target) + 10;
+    const x = (i) => pad.l + (i / last) * (width - pad.l - pad.r);
+    const y = (v) => height - pad.b - ((v - lo) / (hi - lo)) * (height - pad.t - pad.b);
+    const at = (list) => list.map((v, i) => [x(i), y(v)]);
+    const every = Math.ceil(44 / (x(1) - x(0)));
+    box.innerHTML = `<div class="legend"><span><i style="background:var(--s1)"></i>Your plan</span><span><i style="background:var(--s2)"></i>Typical result</span><span><i class="band"></i>8 in 10 results</span></div>` +
+      frame(width, height, "Range of likely scores each month", `
+        ${ticks(lo, hi, 4).map((t) => `<line class="grid" x1="${pad.l}" x2="${width - pad.r}" y1="${y(t)}" y2="${y(t)}"/><text x="${pad.l - 8}" y="${y(t) + 5}" text-anchor="end">${t}</text>`).join("")}
+        ${labels.map((l, i) => (i % every === 0 ? `<text x="${x(i)}" y="${height - 6}" text-anchor="middle">${esc(l)}</text>` : "")).join("")}
+        <path class="wash fade" d="${line(at(high))}${line(at(low).reverse()).replace("M", "L")}Z" fill="var(--s2)"/>
+        <line class="ref" x1="${pad.l}" x2="${width - pad.r}" y1="${y(target)}" y2="${y(target)}"/>
+        <text class="strong halo" x="${pad.l + 6}" y="${y(target) - 7}">Target ${target}</text>
+        <path class="draw" pathLength="1" d="${line(at(middle))}" fill="none" stroke="var(--s2)" stroke-width="2" stroke-linejoin="round"/>
+        <path class="draw" pathLength="1" d="${line(at(plan))}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="${x(plan.length - 1)}" cy="${y(plan[plan.length - 1])}" r="5" fill="var(--s1)" stroke="var(--panel)" stroke-width="2"/>`);
+    hover(box, {
+      count: labels.length, x, top: pad.t, bottom: height - pad.b,
+      html: (i) => [`<b>${esc(labels[i])}</b>`, plan[i] == null ? "" : `Plan ${Math.round(plan[i])}`, `Typical ${Math.round(middle[i])}`, `8 in 10: ${Math.round(low[i])} to ${Math.round(high[i])}`].filter(Boolean).join("<br>"),
+    });
+  }
+
+  /** Chance of having arrived by each month. `mark` is the promised month. */
+  function odds(box, { labels, by, mark }) {
+    const width = usable(box);
+    if (!width) return;
+    const height = 280;
+    const pad = { l: 4, r: 4, t: 30, b: 28 };
+    const slot = (width - pad.l - pad.r) / labels.length;
+    const bar = Math.min(24, slot * 0.66);
+    const x = (i) => pad.l + slot * (i + 0.5);
+    const y = (v) => height - pad.b - v * (height - pad.t - pad.b);
+    const every = Math.ceil(36 / slot);
+    const shape = (i) => {
+      const [l, t, b] = [x(i) - bar / 2, y(by[i]), height - pad.b];
+      const r = Math.min(4, (b - t) / 2);
+      return `M${l},${b}V${t + r}Q${l},${t} ${l + r},${t}H${l + bar - r}Q${l + bar},${t} ${l + bar},${t + r}V${b}Z`;
+    };
+    box.innerHTML = frame(width, height, "Chance of reaching the target by each month", `
+      <line class="ref" x1="${pad.l}" x2="${width - pad.r}" y1="${y(0.8)}" y2="${y(0.8)}"/><text class="strong halo" x="${pad.l}" y="${y(0.8) - 7}">Fairly sure: 80%</text>
+      ${by.map((v, i) => `<path class="rise" style="animation-delay:${i * 40}ms" d="${shape(i)}" fill="${i === mark ? "var(--s1)" : "var(--bar)"}"/>
+        ${i === mark || (v > 0 && i % every === 0) ? `<text class="strong halo" x="${x(i)}" y="${y(v) - 7}" text-anchor="middle">${Math.round(v * 100)}%</text>` : ""}`).join("")}
+      <line class="axis" x1="${pad.l}" x2="${width - pad.r}" y1="${height - pad.b}" y2="${height - pad.b}"/>
+      ${labels.map((l, i) => (i % every === 0 ? `<text x="${x(i)}" y="${height - 8}" text-anchor="middle">${esc(l)}</text>` : "")).join("")}`);
+    hover(box, { count: labels.length, x, top: pad.t, bottom: height - pad.b, html: (i) => `<b>By the end of ${esc(labels[i])}</b><br>${Math.round(by[i] * 100)}% chance${i === mark ? "<br>This is your plan’s date" : ""}` });
+  }
+
+  /** Waterfall from today's score to the final one. The ends are marks, not bars: the axis does not start at 0.
+   *  parts: [{ name, points }] */
+  function waterfall(box, { from, to, parts }) {
+    const stops = [from];
+    for (const p of parts) stops.push(stops[stops.length - 1] + p.points);
+    const lo = Math.min(...stops, to) - 3;
+    const hi = Math.max(...stops, to) + 3;
+    const at = (v) => ((v - lo) / (hi - lo)) * 100;
+    const row = (name, left, right, value, cls, i) => `<div class="fall ${cls}"><span>${esc(name)}</span>
+      <div><i style="left:${left.toFixed(1)}%;width:${Math.max(0.6, right - left).toFixed(1)}%;animation-delay:${i * 90}ms"></i></div><b>${value}</b></div>`;
+    box.innerHTML = row("Today", at(from) - 0.6, at(from) + 0.6, Math.round(from), "end", 0) +
+      parts.map((p, i) => {
+        const [a, b] = [at(stops[i]), at(stops[i + 1])];
+        const shown = Math.round(p.points);
+        return row(p.name, Math.min(a, b), Math.max(a, b), shown > 0 ? `+${shown}` : shown < 0 ? `−${-shown}` : "0", p.points < 0 ? "loss" : "", i + 1);
+      }).join("") + row("Arrival", at(to) - 0.6, at(to) + 0.6, Math.round(to), "end", parts.length + 1);
+  }
+
+  /** Share of available points per factor, before and after. rows: [{ name, before, after }] in 0..1 */
+  function strengths(box, rows) {
+    box.innerHTML = `<div class="legend"><span><i style="background:var(--bar)"></i>Today</span><span><i style="background:var(--s1)"></i>On arrival</span></div>` +
+      rows.map((r) => `<div class="pair"><div><span>${esc(r.name)}</span><b>${Math.round(r.before * 100)}% → ${Math.round(r.after * 100)}%</b></div>
+        <i style="width:${Math.max(1, r.before * 100)}%;background:var(--bar)"></i><i style="width:${Math.max(1, r.after * 100)}%;background:var(--s1)"></i></div>`).join("");
+  }
+
+  MS.charts = { cash, debt, fan, odds, waterfall, strengths, ticks };
+})(globalThis);

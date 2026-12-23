@@ -75,8 +75,14 @@
     const plan = planMonth(p, { share, deposit: move?.deposit, maxUnits });
     if (move?.deposit && !plan.depositPaid) return null;
 
-    const other = usual && MS.month.usualWay(p, plan, usual);
-    const isExtra = (x) => x.type === "boost" || x.type === "extra";
+    advance(before, p, plan, usual && MS.month.usualWay(p, plan, usual));
+    return { profile: p, plan, moveTarget };
+  }
+
+  const isExtra = (x) => x.type === "boost" || x.type === "extra";
+
+  /** Moves profile `p` to the end of the month, given what was paid and what the bureau saw. */
+  function advance(before, p, plan, other) {
     for (const c of p.cards) {
       let paid = plan.payments
         .filter((x) => x.id === c.id && !(other && isExtra(x)))
@@ -100,12 +106,12 @@
     p.inquiries = p.inquiries.map((m) => m + 1);
     for (const bill of plan.missed) {
       const a = [...p.cards, ...p.loans].find((x) => x.id === bill.id);
+      if (!a) continue;
       a.overdue = (a.overdue || 0) + bill.amount;
       p.lates.push({ monthsAgo: 0 });
     }
     p.cashNow = Math.max(0, Math.round(plan.carry));
     p.score = settle(before.score, p);
-    return { profile: p, plan, moveTarget };
   }
 
   /** Drops every label that another label beats on score, money and remaining debt. */
@@ -245,5 +251,5 @@
     return p;
   }
 
-  MS.route = { HORIZON, DEPOSIT, MOVES, EVENTS, step, prune, findRoutes, drift, usualJourney, prepare };
+  MS.route = { HORIZON, DEPOSIT, MOVES, EVENTS, copy, isExtra, step, advance, prune, findRoutes, drift, usualJourney, prepare };
 })(globalThis);

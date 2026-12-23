@@ -241,6 +241,17 @@
     };
   }
 
+  /** Bank balance at the end of each day of the month, for a chart. */
+  function balanceByDay(p, plan) {
+    let balance = p.cashNow || 0;
+    return Array.from({ length: DAYS }, (_, d) => {
+      balance -= p.essentials / DAYS;
+      for (const i of p.income) if (offsetOf(i.day, p.startDay) === d) balance += i.amount;
+      balance -= total(plan.payments.filter((x) => x.day === d));
+      return balance;
+    });
+  }
+
   /**
    * The same rupees spent the usual way, for comparison: extra money goes in on the due date
    * (or later, once the cash is there), either split evenly or highest interest first.
@@ -277,5 +288,5 @@
     };
   }
 
-  MS.month = { DAYS, BUFFER, offsetOf, dayOf, minDue, nextBalance, suffixMin, firstDay, cashFlow, allocate, planMonth, usualWay };
+  MS.month = { DAYS, BUFFER, offsetOf, dayOf, minDue, nextBalance, suffixMin, firstDay, cashFlow, allocate, planMonth, balanceByDay, usualWay };
 })(globalThis);

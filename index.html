@@ -7,8 +7,9 @@
   <meta name="description" content="Turn-by-turn directions to a better credit score: which rupee goes to which card, by which date.">
   <meta property="og:title" content="Money Score">
   <meta property="og:description" content="Turn-by-turn directions to a better credit score.">
-  <meta name="theme-color" content="#b8123f">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 30V14a11 11 0 0 1 22 0v16z' fill='%23b8123f'/%3E%3Cpath d='M9 26v-9h14v9z' fill='%23fff'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#ffd9e5">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 30V14a11 11 0 0 1 22 0v16z' fill='%23c92a62'/%3E%3Cpath d='M9 26v-9h14v9z' fill='%23fff'/%3E%3C/svg%3E">
+  <script src="src/theme.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -18,11 +19,14 @@
     <nav aria-label="Sections">
       <a href="#route">Route</a>
       <a href="#month">Directions</a>
+      <a href="#points">Points</a>
+      <a href="#odds">Odds</a>
       <a href="#worth">Savings</a>
       <a href="#report">Report check</a>
-      <a href="#how">How it works</a>
+      <a href="#how">Method</a>
     </nav>
     <div class="nav-tools">
+      <button type="button" id="theme" class="icon"></button>
       <select id="person" aria-label="Whose numbers to show"></select>
       <button type="button" id="edit" class="solid">My numbers</button>
     </div>
@@ -35,6 +39,7 @@
         <p id="subline"></p>
       </div>
       <div class="goal">
+        <div id="dial"></div>
         <label for="target">Target score <output id="target-out" for="target"></output></label>
         <input type="range" id="target" min="600" max="850" step="5">
       </div>
@@ -42,7 +47,12 @@
 
     <div class="choices">
       <div id="routes" class="routes" role="group" aria-label="Choose a route"></div>
-      <a id="worth-link" href="#worth"></a>
+      <div class="links">
+        <a id="odds-link" href="#odds"></a>
+        <a id="worth-link" href="#worth"></a>
+        <button type="button" id="play" class="quiet">Play the journey</button>
+        <button type="button" id="pdf" class="solid">Download PDF</button>
+      </div>
     </div>
     <figure>
       <div id="chart"></div>
@@ -79,6 +89,55 @@
           <div id="cards"></div>
         </aside>
       </div>
+      <div class="chart-block">
+        <h3>Money in the bank, day by day</h3>
+        <div id="cash" class="chart"></div>
+      </div>
+    </section>
+
+    <section class="band tint" id="points" aria-labelledby="points-title">
+      <h2 id="points-title">Where the points come from</h2>
+      <p class="intro">Actions overlap, so adding them up one by one is misleading. This split averages each action over every order it could happen in, a fair share known as a Shapley value.</p>
+      <div class="columns even">
+        <div id="waterfall" class="chart"></div>
+        <div>
+          <h3>Share of points earned, by factor</h3>
+          <div id="strengths" class="chart"></div>
+        </div>
+      </div>
+      <div class="chart-block" id="debt-block">
+        <h3>Card debt at the end of each month</h3>
+        <div id="debt" class="chart"></div>
+      </div>
+    </section>
+
+    <section class="band" id="odds" aria-labelledby="odds-title">
+      <div class="head">
+        <div>
+          <h2 id="odds-title" aria-live="polite"></h2>
+          <p id="odds-text"></p>
+        </div>
+        <div id="life" class="segments" role="group" aria-label="How bumpy is a usual month?">
+          <button type="button" data-life="calm">Calm life</button>
+          <button type="button" data-life="normal">Normal life</button>
+          <button type="button" data-life="bumpy">Bumpy life</button>
+        </div>
+      </div>
+      <div class="columns even">
+        <div>
+          <h3>Where your score could be</h3>
+          <div id="fan" class="chart"></div>
+        </div>
+        <div>
+          <h3>Chance of having arrived, by month</h3>
+          <div id="chance" class="chart"></div>
+        </div>
+      </div>
+      <div class="chart-block">
+        <h3>What if you keep some money aside?</h3>
+        <ul id="cushions"></ul>
+      </div>
+      <p class="fine" id="odds-note"></p>
     </section>
 
     <section class="band tint" id="worth" aria-labelledby="worth-title">
@@ -122,7 +181,7 @@
 
     <section class="band tint" id="how">
       <h2>How the route is found</h2>
-      <div class="three">
+      <div class="four">
         <div>
           <h3>Safe to spend</h3>
           <p>It looks 60 days ahead and works out how much can leave your account each day without missing a later EMI or minimum due. This is a suffix minimum over your cash balance.</p>
@@ -134,6 +193,10 @@
         <div>
           <h3>Which months, which moves</h3>
           <p>Every month branches into choices. The search keeps each path that no other path beats on score, money and debt, then offers the fastest and the cheapest.</p>
+        </div>
+        <div>
+          <h3>How sure the date is</h3>
+          <p><a href="https://arxiv.org/abs/2203.06768" rel="noopener">Research on loan advice</a> shows a trade-off: the easiest plan is rarely the one that survives being followed imperfectly. So yours is lived through 300 times with late salaries and surprise costs, replanning each month.</p>
         </div>
       </div>
       <details>
@@ -167,6 +230,9 @@
   <script src="src/money.js"></script>
   <script src="src/report.js"></script>
   <script src="src/calendar.js"></script>
+  <script src="src/insight.js"></script>
+  <script src="src/charts.js"></script>
+  <script src="src/pdf.js"></script>
   <script src="src/profiles.js"></script>
   <script src="src/app.js"></script>
 </body>
