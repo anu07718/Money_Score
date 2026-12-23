@@ -1,83 +1,233 @@
-# Money Score
+# 💳 Money Score
 
-**Google Maps for your credit score.** Tell it where you are (648) and where you want to be (750). It gives you turn-by-turn directions: which rupee goes to which card, by which date, and when you will arrive. If life goes wrong, it reroutes.
+### Google Maps for your credit score
 
-**[Try it live: money-score.vercel.app](https://money-score.vercel.app)**
+[![Live demo](https://img.shields.io/badge/Live_demo-money--score.vercel.app-c92a62?style=for-the-badge)](https://money-score.vercel.app)
+![JavaScript](https://img.shields.io/badge/Plain_JavaScript-no_build-f2a600?style=for-the-badge)
+![Runs in the browser](https://img.shields.io/badge/Your_data-stays_in_the_browser-00a888?style=for-the-badge)
 
-![Money Score showing a five-month route from 648 to 750](docs/screenshot.png)
+Tell it where you are (648) and where you want to be (750). It gives you turn-by-turn directions: **which rupee goes to which card, by which date, when you will arrive, and how likely that is.** If life goes wrong, it reroutes.
 
-## Run it
+![Playing the five-month journey from 648 to 750, then flipping the card to see the next payment](docs/demo.gif)
 
-Download the repo and open `index.html`. There is nothing to install, no server and no account. Your numbers stay in your browser.
+**Contents:** [Problem](#-the-problem) · [MVP](#-the-mvp-what-works-today) · [USP](#-the-usp-what-makes-it-different) · [Screens](#-see-it) · [Architecture](#-architecture) · [Algorithms](#-the-algorithms) · [Results](#-does-it-beat-the-usual-way) · [Run it](#-run-it) · [Limits](#-limits)
 
-Run the tests with Node 20 or newer:
+---
 
-```bash
-npm test
-```
-
-## What it does
-
-| Feature | What the user gets |
-|---|---|
-| **Route** | The fastest and cheapest way to a target score, month by month |
-| **Directions** | A dated checklist: pay this much, to this card, by this day, and why |
-| **Rerouting** | "I miss an EMI", "I get a bonus": a new route and arrival date at once |
-| **Odds** | The chance of really arriving on time, and how much money to keep aside to be fairly sure |
-| **Rupee curve** | What each extra rupee does to the score this month, and where more money stops helping |
-| **What would hurt most** | How many months a missed EMI, three loan applications or a closed card would cost |
-| **Money flow and calendar** | Where the month's money goes, and which days matter |
-| **Points** | How many points each action earns, split fairly |
-| **Savings** | What the better score is worth in rupees on a home loan |
-| **Report check** | Finds duplicate loans, wrong balances and loans that aren't yours, and writes the complaint |
-| **Calendar** | Every payment as a reminder in any calendar app (`.ics`) |
-| **PDF** | The route, a printable checklist and the complaint letter in one file, made in the browser |
-
-It has light and dark themes, works on phones, and turns animation off for people who ask their device for less motion.
-
-### What makes it different
-
-Score checks, tips and what-if simulators already exist: [OneScore](https://freo.money/credit/best-credit-score-check-apps/) and [Credit Karma](https://www.creditkarma.com/tools/credit-score-simulator) both offer a simulator. A simulator answers "what happens if I do X?". Money Score answers the question before it: **"what should I do, with the money I have, and when?"**
-
-The second question others skip is **"how likely is that date?"** Anushka's fastest plan says 5 months. Live through it 300 times with late salaries and surprise costs, and it arrives on time only 8% of the time. With ₹10,500 kept aside the plan is a month longer, but it is 80% likely by month 9. The app shows this instead of promising the best case. The rates of bad luck are my assumptions.
-
-I searched public GitHub projects and Indian credit apps in December 2026. I found score predictors, simulators, payoff planners, dispute-letter tools and AI coaches, and none that advertised a dated plan with odds attached. That is a search, not proof that none exists.
-
-The report check exists because of one easily missed rule. If an error is not fixed within 30 days, the borrower is owed ₹100 a day, but only if the complaint included [a bank account or UPI ID](https://www.indusind.bank.in/content/dam/indusind-corporate/Other/important-circulars/statutory-display/FAQ-on-Bureau-Data-Reporting-Customer-Dispute.pdf). The drafted complaint asks for it.
-
-## The problem
+## 🎯 The problem
 
 Most credit apps show a score and a list of tips such as "keep utilisation under 30%". That leaves the hard question open: *I have ₹13,500 to spare this month and three cards. What exactly do I do?*
 
 Three facts make that question harder than it looks:
 
-1. **Timing.** The bureau sees the balance your bank reports, usually the one on the **statement date**. Pay five days later and that month's report still shows the high balance.
-2. **Bands.** Scorecards group utilisation into bands. ₹4,000 that moves a card into a lower band helps. The same ₹4,000 on another card may change nothing.
-3. **Cash flow.** The best payment is useless if it makes next week's EMI bounce.
+| | Why it is hard | Example |
+|---|---|---|
+| 📅 | **Timing.** The bureau usually sees the balance on your **statement date** | Pay five days later and that month's report still shows the high balance |
+| 📊 | **Bands.** Scorecards group card use into bands | ₹4,000 can move one card into a better band and change nothing on another |
+| 💸 | **Cash flow.** Bills keep coming | The best payment is useless if it makes next week's EMI bounce |
 
-## How it works
+---
+
+## 🚀 The MVP: what works today
+
+The smallest product that answers the whole question is a **route**, a **dated to-do list** and a way to **reroute**. All three work, and the rest builds on them.
+
+| | Feature | The question it answers |
+|---|---|---|
+| 🗺️ | **Route** (core) | What is the fastest or cheapest way to my target score? |
+| ✅ | **Directions** (core) | What do I pay, to which card, by which day, and why? |
+| 🔄 | **Rerouting** (core) | I missed an EMI. What now? |
+| 🎲 | **Odds** | How likely is that date, and what would make it safer? |
+| 📈 | **Rupee curve** | What does each extra rupee buy, and when should I stop? |
+| ⚠️ | **What would hurt most** | How many months would each mistake cost me? |
+| 🧩 | **Points split** | Which action earned which points? |
+| 🌊 | **Money flow and calendar** | Where does this month's money go, and which days matter? |
+| 🏠 | **Savings** | What is a better score worth on a home loan? |
+| 🔍 | **Report check** | Is my report wrong, and what do I write to the bureau? |
+| 📄 | **PDF and calendar file** | Can I take the plan with me? |
+
+It has light and dark themes, works on phones, and turns animation off for people who ask their device for less motion.
+
+---
+
+## 💎 The USP: what makes it different
+
+> **Other apps tell you what happens *if* you do something. Money Score tells you *what to do*, with the money you have, by which date, and how likely it is to work.**
+
+| | A score app with tips | A score simulator | A debt payoff planner | **Money Score** |
+|---|:-:|:-:|:-:|:-:|
+| Main question | What is my score? | What if I do X? | When am I debt-free? | **What should I do, and when?** |
+| Splits your actual spare cash across cards | – | – | ✅ | ✅ |
+| Aims at a target score | – | – | – | ✅ |
+| Times payments to each statement date | – | – | – | ✅ |
+| Shows the odds of the date | – | – | – | ✅ |
+| Replans when life changes | – | – | – | ✅ |
+
+<sub>This compares the usual form of each type of tool. Single products vary, and some do more.</sub>
+
+**1. 🎲 Honest odds.** Anushka's fastest plan says 5 months. Live through it 300 times with late salaries and surprise costs, and it arrives on time only **8%** of the time. With ₹10,500 kept aside the plan takes 6 months, but it is **80% likely by month 9**. The app shows this instead of promising the best case. The rates of bad luck are my assumptions.
+
+**2. 📈 It knows when more money stops helping.** In Anushka's third month, raising the extra payment from ₹5,400 to ₹5,800 adds about **11 points**. The next ₹7,000 or so adds **nothing**. "Pay as much as you can" misses this.
+
+**3. 📅 Dates, not just amounts.** Extra payments land before the card's statement date whenever the cash allows, and never at the cost of a later bill.
+
+**4. 📬 A complaint that protects your compensation.** If a report error is not fixed within 30 days, the borrower is owed ₹100 a day, but only if the complaint included [a bank account or UPI ID](https://www.indusind.bank.in/content/dam/indusind-corporate/Other/important-circulars/statutory-display/FAQ-on-Bureau-Data-Reporting-Customer-Dispute.pdf). The drafted letter asks for it.
+
+**How I checked this.** In December 2026 I searched public GitHub projects and Indian credit apps. I found score predictors, simulators such as [Credit Karma's](https://www.creditkarma.com/tools/credit-score-simulator) and [OneScore's](https://freo.money/credit/best-credit-score-check-apps/), payoff planners, dispute-letter tools and AI coaches. None advertised a dated plan with odds attached. That is a search, not proof that none exists.
+
+---
+
+## 📸 See it
+
+**Light and dark**
+
+![The route page in the light rose theme and the dark theme](docs/themes.png)
+
+**One month in four charts.** Top left is the rupee curve: the yellow band marks the best step.
+
+![Rupee curve, money flow, payment calendar and daily bank balance](docs/month.png)
+
+**How sure is the date?** Thin lines are single simulated futures.
+
+![Odds section with simulated scores, chance of arriving by month, and what would hurt most](docs/odds.png)
+
+**Where the points come from**
+
+![Points earned by each action, share of points by factor, and card debt by month](docs/points.png)
+
+<details>
+<summary><b>More: report check, phone and PDF</b></summary>
+<br>
+
+**Report check with the drafted complaint**
+
+![Two report errors found, next to the complaint letter](docs/report.png)
+
+**On a phone**
+
+![Three phone screens: route, directions in dark theme, and calendar](docs/phone.png)
+
+**The PDF**
+
+![Three pages of the PDF: summary, checklist and complaint letter](docs/pdf.png)
+
+</details>
+
+---
+
+## 🏗 Architecture
+
+Everything runs in the browser. There is no server, account or database, and the live site's security policy blocks the page's scripts from calling any server.
 
 ```mermaid
-flowchart LR
-  A[Cards, loans, income, score] --> B[Safe to spend<br>suffix minimum]
-  B --> C[Split this month's money<br>knapsack with deadlines]
-  C --> D[Plan many months<br>Pareto route search]
-  D --> E[Fastest, balanced and<br>cheapest routes]
-  E -->|missed EMI, bonus, new loan| A
+flowchart TB
+  subgraph IN["👤 INPUT"]
+    direction LR
+    I1["Cards, loans, income<br/>and today's score"]
+    I2["Accounts on the<br/>credit report"]
+    I3["Life events<br/>missed EMI, bonus"]
+  end
+  subgraph CORE["🧠 PLANNING ENGINE"]
+    direction LR
+    C1["score.js<br/>score estimate"] --> C2["month.js<br/>one month: cash flow<br/>and knapsack"] --> C3["route.js<br/>many months:<br/>Pareto search"]
+  end
+  subgraph SMART["🔮 INSIGHT"]
+    direction LR
+    S1["insight.js<br/>odds, points split,<br/>rupee curve"]
+    S2["money.js<br/>home loan savings"]
+    S3["report.js<br/>error check<br/>and letter"]
+  end
+  subgraph UI["🎨 SCREEN"]
+    direction LR
+    U1["app.js<br/>page and editor"] --> U2["charts.js<br/>animated charts"]
+  end
+  subgraph OUT["📤 TAKE AWAY"]
+    direction LR
+    O1["pdf.js<br/>PDF plan"]
+    O2["calendar.js<br/>reminders"]
+  end
+  I1 --> C1
+  I3 --> C3
+  I2 --> S3
+  C3 --> S1
+  C3 --> S2
+  S1 --> U1
+  S2 --> U1
+  S3 --> U1
+  U1 --> O1
+  U1 --> O2
+
+  linkStyle default stroke:#b0637f,stroke-width:2px
+  classDef input fill:#257de0,stroke:#134a8a,color:#ffffff,stroke-width:2px
+  classDef core fill:#c92a62,stroke:#7a1240,color:#ffffff,stroke-width:2px
+  classDef smart fill:#7a4fd0,stroke:#46278a,color:#ffffff,stroke-width:2px
+  classDef screen fill:#f2a600,stroke:#8a5f00,color:#2b0a18,stroke-width:2px
+  classDef out fill:#00806a,stroke:#004d40,color:#ffffff,stroke-width:2px
+  class I1,I2,I3 input
+  class C1,C2,C3 core
+  class S1,S2,S3 smart
+  class U1,U2 screen
+  class O1,O2 out
+  style IN fill:#dcebfc,stroke:#257de0,color:#134a8a
+  style CORE fill:#ffdfe9,stroke:#c92a62,color:#7a1240
+  style SMART fill:#e9e0fb,stroke:#7a4fd0,color:#46278a
+  style UI fill:#fff0cc,stroke:#f2a600,color:#6b4a00
+  style OUT fill:#d3f3ec,stroke:#00806a,color:#004d40
 ```
+
+| Layer | Job |
+|---|---|
+| 🔵 **Input** | What the user types, saved only in their browser |
+| 🔴 **Planning engine** | Turns numbers into a plan. It never touches the page, so Node can test it directly |
+| 🟣 **Insight** | Explains the plan: how likely, why, and what it is worth |
+| 🟡 **Screen** | Draws the results. It holds no scoring or planning maths |
+| 🟢 **Take away** | The plan as a PDF or as reminders in any calendar app |
+
+### How a plan is made
+
+```mermaid
+flowchart TB
+  A(["💰 Money and bills"]) --> B["Safe to spend<br/><b>suffix minimum</b>"]
+  B --> C["Split the rupees<br/><b>knapsack with deadlines</b>"]
+  C --> D["Search the months<br/><b>Pareto pruning</b>"]
+  D --> E{"Target<br/>reached?"}
+  E -->|"not yet"| B
+  E -->|"yes"| F(["🗺️ Fastest and<br/>cheapest routes"])
+  F --> G["Live it 300 times<br/><b>Monte Carlo</b>"]
+  G --> H(["🎲 Odds of<br/>the date"])
+  F -.->|"missed EMI, bonus, new loan"| A
+
+  linkStyle default stroke:#b0637f,stroke-width:2px
+  classDef start fill:#257de0,stroke:#134a8a,color:#ffffff,stroke-width:2px
+  classDef algo fill:#c92a62,stroke:#7a1240,color:#ffffff,stroke-width:2px
+  classDef ask fill:#f2a600,stroke:#8a5f00,color:#2b0a18,stroke-width:2px
+  classDef done fill:#00806a,stroke:#004d40,color:#ffffff,stroke-width:2px
+  classDef sim fill:#7a4fd0,stroke:#46278a,color:#ffffff,stroke-width:2px
+  class A start
+  class B,C,D algo
+  class E ask
+  class F,H done
+  class G sim
+```
+
+1. **Safe to spend.** Look 60 days ahead and find how much can leave the account each day without missing a later bill.
+2. **Split the rupees.** Choose which card gets how much, before each card's statement date.
+3. **Search the months.** Try different amounts and one-off moves each month, and drop every path that another path beats.
+4. **Live it.** Run the plan through 300 possible futures, replanning after each surprise.
+5. **Reroute.** When something changes, start again from the new numbers.
+
+---
+
+## 🧮 The algorithms
 
 | Question | Technique | Why this one | Where |
 |---|---|---|---|
 | How much can I spend by day *d* without missing a later bill? | **Suffix minimum** over the running cash balance, 60 days ahead, then **binary search** for the first day a payment is safe | One pass, O(days). The result never decreases, so it can be searched | `src/month.js` |
 | Which card gets which rupee, and by when? | **Multiple-choice knapsack with deadlines** (dynamic programming) | Bands make greedy choices fail | `src/month.js` |
-| Is this the same loan listed twice? | **Union-find** over pairs matched by **edit distance**, amount and date | If A matches B and B matches C, all three are one loan, even when A and C look different | `src/report.js` |
-| How many points did each action earn? | **Shapley values** over all subsets of actions, held as **bitmasks** | Actions overlap, so simple differences depend on the order you count them | `src/insight.js` |
-| How likely is the date? | **Monte Carlo simulation**, replanning every month, with the same luck for every plan compared | A single best-case date hides the risk | `src/insight.js` |
 | Which moves, in which month? | **Multi-criteria shortest path** on a month-by-month graph, with **Pareto pruning** and a **bitmask** of one-off moves already used | "Fast" and "cheap" conflict, so there is no single best path | `src/route.js` |
-
-### Why the rupee curve matters
-
-In Anushka's third month, raising the extra payment from ₹5,400 to ₹5,800 adds about 11 points. The next ₹7,000 or so adds nothing. A rule like "pay as much as you can" misses this. The curve is the planner run again for 41 different amounts.
+| How likely is the date? | **Monte Carlo simulation**, replanning every month, with the same luck for every plan compared | A single best-case date hides the risk | `src/insight.js` |
+| How many points did each action earn? | **Shapley values** over all subsets of actions, held as **bitmasks** | Actions overlap, so simple differences depend on the order you count them | `src/insight.js` |
+| Is this the same loan listed twice? | **Union-find** over pairs matched by **edit distance**, amount and date | If A matches B and B matches C, all three are one loan, even when A and C look different | `src/report.js` |
 
 ### The useful trick in the knapsack
 
@@ -104,7 +254,9 @@ This project borrows the ideas, not the papers' algorithms.
 - Ask for a higher limit, once the account is at least a year old and clean.
 - Open a card backed by a fixed deposit, for people with no card.
 
-## Does it beat the usual way?
+---
+
+## 🏁 Does it beat the usual way?
 
 `node scripts/compare.js` creates 300 made-up people with 2 to 4 cards, each aiming 60 points higher. Both sides get the same share of spare cash, the same one-off moves and the same score model. Only the split and the timing differ. 276 of the 300 can get there within 24 months.
 
@@ -115,7 +267,7 @@ This project borrows the ideas, not the papers' algorithms.
 
 This shows the planner is good **under this score model**. It is not evidence about real bureau scores. Paying for score can also cost slightly more interest than paying the most expensive card first, so the app shows both figures.
 
-## How it is tested
+## 🧪 How it is tested
 
 - The knapsack is compared with **brute force** on 300 random cases, deadlines included.
 - 500 random people: extra payments never cause a missed bill, this month or next. This test caught a real bug, where next month's minimum due could be higher than forecast.
@@ -126,7 +278,19 @@ This shows the planner is good **under this score model**. It is not evidence ab
 - The odds are repeatable, never fall over time, and get worse in a bumpier life.
 - EMI maths is checked against a published bank figure, and the calendar file against the format's line-length and escaping rules.
 
-## Limits
+## ⚡ Run it
+
+Download the repo and open `index.html`. There is nothing to install, no server and no account.
+
+Run the tests with Node 20 or newer:
+
+```bash
+npm test
+```
+
+---
+
+## 🧭 Limits
 
 - **Scores are estimates.** Bureaus do not publish their formulas. The model uses [commonly reported weights](https://www.bankbazaar.com/cibil/cibil-credit-score.html) (payment history 30%, exposure 25%, type and age 25%, other 20%). The bands and point values inside each factor are my assumptions. It starts from the real score you enter and only predicts the change.
 - The odds depend on assumed rates of surprise costs, late salaries, overspending and refused requests. They are not measured data.
@@ -138,13 +302,13 @@ This shows the planner is good **under this score model**. It is not evidence ab
 - The RBI has [moved lenders towards weekly reporting](https://www.business-standard.com/finance/news/rbi-extends-credit-information-reporting-norms-july-1-2026-125120401312_1.html). If your bank reports on other days, enter that day as the statement day.
 - This is a prototype, not financial advice.
 
-## What I would build next
+## 🔭 What I would build next
 
 1. Read cards, dates and balances from a bureau report or the Account Aggregator network, with consent, instead of typing them in.
 2. Compare predictions with the next real score and adjust the model for each person.
 3. Send reminders on WhatsApp with a UPI link, so paying takes one tap.
 
-## Files
+## 📁 Files
 
 ```text
 index.html            page
