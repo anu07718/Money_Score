@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Money Score</title>
+  <meta name="description" content="Turn-by-turn directions to a better credit score.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M6 30V14a10 10 0 0 1 20 0v16z' fill='%23fff' stroke='%23123'/%3E%3Cpath d='M6 16v-2a10 10 0 0 1 20 0v2z' fill='%23ffc629'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="band sign">
+    <nav>
+      <strong class="brand">Money Score</strong>
+      <div class="nav-tools">
+        <label for="person">Sample</label>
+        <select id="person"></select>
+        <button type="button" id="edit" class="solid">Use my numbers</button>
+      </div>
+    </nav>
+
+    <div class="lead">
+      <div>
+        <h1 id="headline" aria-live="polite"></h1>
+        <p id="subline"></p>
+      </div>
+      <div class="goal">
+        <label for="target">Target score <output id="target-out" for="target"></output></label>
+        <input type="range" id="target" min="600" max="850" step="5">
+      </div>
+    </div>
+
+    <div id="routes" class="routes" role="group" aria-label="Choose a route"></div>
+    <figure>
+      <div id="chart"></div>
+      <figcaption id="chart-note"></figcaption>
+    </figure>
+
+    <div class="events">
+      <p id="events-label">What if something changes?</p>
+      <div id="events" role="group" aria-labelledby="events-label"></div>
+    </div>
+  </header>
+
+  <main>
+    <section class="band month" aria-labelledby="month-title">
+      <div class="month-head">
+        <h2 id="month-title"></h2>
+        <div class="stepper">
+          <button type="button" id="prev" aria-label="Previous month">‹</button>
+          <button type="button" id="next" aria-label="Next month">›</button>
+        </div>
+      </div>
+      <p id="alert" role="status"></p>
+      <div class="columns">
+        <ol id="directions"></ol>
+        <aside>
+          <h3>What the bureau will see</h3>
+          <div id="cards"></div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="band how">
+      <h2>How the route is found</h2>
+      <div class="three">
+        <div>
+          <h3>Safe to spend</h3>
+          <p>It looks 60 days ahead and works out how much can leave your account each day without missing a later EMI or minimum due. This is a suffix minimum over your cash balance.</p>
+        </div>
+        <div>
+          <h3>Which rupee goes where</h3>
+          <p>Utilisation is scored in bands, so ₹4,000 can be worth a lot on one card and nothing on another. A knapsack with deadlines finds the best split before each card’s statement date.</p>
+        </div>
+        <div>
+          <h3>Which months, which moves</h3>
+          <p>Every month branches into choices. The search keeps each path that no other path beats on score, money and debt, then offers the fastest and the cheapest.</p>
+        </div>
+      </div>
+      <details>
+        <summary>Month-by-month table</summary>
+        <div class="scroll"><table id="table"></table></div>
+      </details>
+      <p class="fine">These are estimates. Bureaus such as CIBIL do not publish their formulas, so Money Score starts from your real score and predicts the change using commonly reported weights: payment history 30%, credit use 25%, type and age of credit 25%, other 20%. It assumes only half of any improvement shows up each month. Your numbers stay in this browser. This is not financial advice.</p>
+    </section>
+  </main>
+
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="form" method="dialog">
+      <div class="dialog-head">
+        <h2 id="editor-title">Your numbers</h2>
+        <button type="button" id="close" aria-label="Close">×</button>
+      </div>
+      <div id="fields"></div>
+      <div class="dialog-foot">
+        <button type="submit" class="solid">Find my route</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="src/score.js"></script>
+  <script src="src/month.js"></script>
+  <script src="src/route.js"></script>
+  <script src="src/profiles.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>

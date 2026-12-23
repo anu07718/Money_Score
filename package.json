@@ -1,0 +1,10 @@
+{
+  "name": "money-score",
+  "version": "1.0.0",
+  "description": "Turn-by-turn directions to a better credit score",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": { "node": ">=20" }
+}
