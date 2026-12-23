@@ -49,7 +49,7 @@
     bonus: "I get a ₹20,000 bonus",
   };
 
-  const state = { person: "riya", input: null, events: new Set(), pick: 0, month: 1, life: "normal", done: new Set(load(DONE) || []), loan: { amount: 3000000, years: 20 } };
+  const state = { person: "anushka", input: null, events: new Set(), pick: 0, month: 1, life: "normal", done: new Set(load(DONE) || []), loan: { amount: 3000000, years: 20 } };
   let view = null; // everything computed from state
 
   /* ---------- compute ---------- */
@@ -1122,7 +1122,7 @@
   $("next").onclick = () => (stopPlaying(), selectMonth(state.month + 1));
 
   showTheme();
-  choose("riya", samples.riya);
+  choose("anushka", samples.anushka);
   // Highlight the section being read.
   const links = [...document.querySelectorAll("nav a")];
   function markSection(hash) {

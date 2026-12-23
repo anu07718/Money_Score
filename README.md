@@ -39,7 +39,7 @@ It has light and dark themes, works on phones, and turns animation off for peopl
 
 Score checks, tips and what-if simulators already exist: [OneScore](https://freo.money/credit/best-credit-score-check-apps/) and [Credit Karma](https://www.creditkarma.com/tools/credit-score-simulator) both offer a simulator. A simulator answers "what happens if I do X?". Money Score answers the question before it: **"what should I do, with the money I have, and when?"**
 
-The second question others skip is **"how likely is that date?"** Riya's fastest plan says 5 months. Live through it 300 times with late salaries and surprise costs, and it arrives on time only 8% of the time. With ₹10,500 kept aside the plan is a month longer, but it is 80% likely by month 9. The app shows this instead of promising the best case. The rates of bad luck are my assumptions.
+The second question others skip is **"how likely is that date?"** Anushka's fastest plan says 5 months. Live through it 300 times with late salaries and surprise costs, and it arrives on time only 8% of the time. With ₹10,500 kept aside the plan is a month longer, but it is 80% likely by month 9. The app shows this instead of promising the best case. The rates of bad luck are my assumptions.
 
 I searched public GitHub projects and Indian credit apps in December 2026. I found score predictors, simulators, payoff planners, dispute-letter tools and AI coaches, and none that advertised a dated plan with odds attached. That is a search, not proof that none exists.
 
@@ -77,7 +77,7 @@ flowchart LR
 
 ### Why the rupee curve matters
 
-In Riya's third month, raising the extra payment from ₹5,400 to ₹5,800 adds about 11 points. The next ₹7,000 or so adds nothing. A rule like "pay as much as you can" misses this. The curve is the planner run again for 41 different amounts.
+In Anushka's third month, raising the extra payment from ₹5,400 to ₹5,800 adds about 11 points. The next ₹7,000 or so adds nothing. A rule like "pay as much as you can" misses this. The curve is the planner run again for 41 different amounts.
 
 ### The useful trick in the knapsack
 

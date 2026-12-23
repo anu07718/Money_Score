@@ -2,8 +2,8 @@
 (function (root) {
   const MS = (root.MoneyScore = root.MoneyScore || {});
   MS.samples = {
-    riya: {
-      name: "Riya", about: "cards almost full",
+    anushka: {
+      name: "Anushka", about: "cards almost full",
       score: 648, target: 750, startDay: 1, cashNow: 6000, cushion: 2000, essentials: 24000,
       income: [{ day: 1, amount: 52000 }],
       cards: [

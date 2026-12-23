@@ -168,13 +168,13 @@ test("first estimate equals the score the user typed in", () => {
 });
 
 test("someone who cannot pay every bill still gets a plan", () => {
-  const p = { ...samples.riya, income: [{ day: 1, amount: 9000 }], essentials: 8000, cashNow: 0 };
+  const p = { ...samples.anushka, income: [{ day: 1, amount: 9000 }], essentials: 8000, cashNow: 0 };
   const { routes, best } = route.findRoutes(route.prepare(p), 750);
   assert.equal(routes.length, 0);
   assert.ok(best.steps[0].plan.missed.length > 0);
 });
 
 test("already at the target: nothing to do", () => {
-  const { routes } = route.findRoutes(route.prepare(samples.riya), 600);
+  const { routes } = route.findRoutes(route.prepare(samples.anushka), 600);
   assert.equal(routes[0].months, 0);
 });
