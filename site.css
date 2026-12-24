@@ -1,7 +1,10 @@
 /* The homepage and the sign-in pages. Colours, type and buttons come from styles.css. */
 .wide { container-type: inline-size; }
-body.site::before { inset: 0 0 auto 0; }
-body.login::before { display: none; }
+@supports (animation-timeline: scroll()) {
+  body.site:not(.login)::before { content: ""; position: fixed; inset: 0 0 auto 0; z-index: 5; height: 3px; background: var(--s1); transform-origin: left; animation: grow linear both; animation-timeline: scroll(root); }
+}
+.site main { background: none; }
+.site main > .band { animation: none; }
 .site .quiet { border-color: var(--hero-edge); background: none; }
 .site .quiet:hover { background: var(--hero-deep); }
 .signed-in .out, html:not(.signed-in) .in { display: none; }
@@ -36,6 +39,12 @@ body.login::before { display: none; }
 footer.band { padding-block: 28px; }
 footer p { font-size: 15px; color: var(--soft); }
 
+.top .hues { gap: 0; }
+
+@container (max-width: 640px) {
+  .top { flex-wrap: wrap; }
+  .top .hues { order: 3; }
+}
 @container (max-width: 860px) {
   .pitch { grid-template-columns: minmax(0, 1fr); }
 }

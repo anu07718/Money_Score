@@ -1,6 +1,6 @@
 /* The page: state, drawing and the editor. All maths lives in the other files. */
 globalThis.MoneyScore.start = function (visitor) {
-  const { route: R, month: M, score: S, money: W, report: C, calendar: K, directions: D, insight: I, charts: G, pdf: P, account: A, samples } = globalThis.MoneyScore;
+  const { route: R, month: M, score: S, banks: W, report: C, calendar: K, directions: D, insight: I, charts: G, pdf: P, account: A, look, samples } = globalThis.MoneyScore;
   const $ = (id) => document.getElementById(id);
   // Each account keeps its own numbers. A visitor trying the sample has no id.
   const STORE = A.keyFor("profile", visitor.id);
@@ -59,7 +59,7 @@ globalThis.MoneyScore.start = function (visitor) {
     bonus: "I get a ₹20,000 bonus",
   };
 
-  const state = { person: "anushka", input: null, events: new Set(), pick: 0, month: 1, done: new Set(A.cleanDone(load(DONE))), loan: { amount: 3000000, years: 20 } };
+  const state = { person: "anushka", input: null, events: new Set(), pick: 0, month: 1, done: new Set(A.cleanDone(load(DONE))), loan: { amount: 3000000, years: 20, wait: 20000 } };
   let settings = A.cleanSettings(load(SETTINGS) || { name: visitor.name });
   let view = null; // everything computed from state
 
@@ -132,8 +132,6 @@ globalThis.MoneyScore.start = function (visitor) {
         <span>${r.money ? `${rs(r.money)} beyond regular bills` : "Only your regular bills"}</span>
       </button>`).join("");
 
-    const saving = W.worth(view.start.score, route.score, state.loan.amount, state.loan.years).saving;
-    $("worth-link").textContent = show && saving > 0 ? `Saves about ${lakh(saving)} on a home loan` : "";
     $("play").hidden = $("pdf").hidden = !route.months;
 
     $("events").innerHTML = Object.entries(EVENT_LABELS).map(([key, label]) => {
@@ -242,8 +240,20 @@ globalThis.MoneyScore.start = function (visitor) {
     document.querySelector(".progress").hidden = !list.length;
     $("progress-text").textContent = done === list.length ? "All done for this month" : `${done} of ${list.length} done`;
     showNext(list);
+    showSoon(list);
     $("progress-bar").style.width = `${list.length ? (done / list.length) * 100 : 0}%`;
   }
+
+  /** The next few unpaid steps of the chosen month, on the first screen. */
+  function showSoon(rows) {
+    const open = rows.filter((r) => !state.done.has(r.key));
+    $("soon-title").textContent = !rows.length ? `Month ${state.month}: nothing to pay` : !open.length ? `Month ${state.month} is done` : `Next steps in month ${state.month}`;
+    $("soon-list").innerHTML = open.slice(0, 3).map((r) => `<li><div class="day">${dayMonth(r.date)}</div><div><b>${esc(r.title)}</b><span>${esc(r.why)}</span></div></li>`).join("");
+  }
+  const tile = (id, value, note) => {
+    $(id).querySelector("b").textContent = value;
+    $(id).querySelector("span").textContent = note;
+  };
 
   /** What each card will report, with and without this month's extra payments. */
   function cardUse(step) {
@@ -252,6 +262,18 @@ globalThis.MoneyScore.start = function (visitor) {
     const total = (key) => cards.reduce((s, c) => s + c[key], 0);
     if (cards.length > 1) cards.push({ name: "All cards together", all: true, limit: total("limit"), was: total("was"), now: total("now") });
     return cards;
+  }
+
+  const edges = S.UTIL_BINS.map(([max]) => max).filter(Number.isFinite);
+  const wide = (v) => Math.min(100, Math.max(0, v * 100)).toFixed(1) + "%";
+  /** One card: how much of it is used, before and after paying. */
+  function meter(c) {
+    const was = c.was / c.limit;
+    const now = c.now / c.limit;
+    const saved = Math.round(was * 100) !== Math.round(now * 100);
+    return `<div class="plastic"><div>${c.all ? "" : '<i class="chip"></i>'}<b>${esc(c.name)}</b><span class="use">${saved ? `${pct(was)} → ` : ""}<b>${pct(now)}</b> used</span></div>
+      <div class="track"><i class="cut" style="width:${wide(was)}"></i><i data-to="${wide(now)}" style="width:${wide(c.tag ? now : was)}"></i>${edges.map((e) => `<u style="left:${wide(e)}"></u>`).join("")}</div>
+      <small>${c.tag ? `<b>${c.tag}</b>, leaving ` : ""}${rs(c.now)} of ${rs(c.limit)}</small></div>`;
   }
 
   function renderMonth() {
@@ -284,17 +306,8 @@ globalThis.MoneyScore.start = function (visitor) {
     renderProgress(rows);
 
     const cards = cardUse(step);
-    const edges = S.UTIL_BINS.map(([max]) => max).filter(Number.isFinite);
-    const wide = (v) => Math.min(100, Math.max(0, v * 100)).toFixed(1) + "%";
     $("cards").innerHTML = cards.length
-      ? cards.map((c) => {
-          const was = c.was / c.limit;
-          const now = c.now / c.limit;
-          const saved = Math.round(was * 100) !== Math.round(now * 100);
-          return `<div class="plastic"><div>${c.all ? "" : '<i class="chip"></i>'}<b>${esc(c.name)}</b><span class="use">${saved ? `${pct(was)} → ` : ""}<b>${pct(now)}</b> used</span></div>
-            <div class="track"><i class="cut" style="width:${wide(was)}"></i><i data-to="${wide(now)}" style="width:${wide(was)}"></i>${edges.map((e) => `<u style="left:${wide(e)}"></u>`).join("")}</div>
-            <small>${rs(c.now)} of ${rs(c.limit)}</small></div>`;
-        }).join("") +
+      ? cards.map(meter).join("") +
         `<div class="scale">${edges.map((e) => `<span style="left:${wide(e)}">${pct(e)}</span>`).join("")}</div>
         <p><span class="key"></span>Removed by paying before the statement date. The score moves when a bar drops past a gap.</p>`
       : "<p>No cards yet, so there is no credit use to report. A small, well-used card builds history faster than a loan alone.</p>";
@@ -486,38 +499,45 @@ globalThis.MoneyScore.start = function (visitor) {
 
   /* ---------- the dial ---------- */
 
-  const DIAL = { lo: 300, hi: 900, now: null, frame: 0 };
-  function renderDial() {
-    const { scores, target, start, route } = view;
-    const m = view.dial;
-    const value = scores[m];
-    const share = (v) => (Math.min(DIAL.hi, Math.max(DIAL.lo, v)) - DIAL.lo) / (DIAL.hi - DIAL.lo);
-    if (!$("dial").firstChild) {
+  const gauges = new WeakMap();
+  /** A score dial from 300 to 900. The number counts from where it last stood. */
+  function gauge(box, { value, from, target, note }) {
+    const share = (v) => (Math.min(900, Math.max(300, v)) - 300) / 600;
+    if (!gauges.has(box)) {
       const arc = "M20,130A110,110 0 0 1 240,130";
-      $("dial").innerHTML = `<svg viewBox="0 0 260 148" aria-hidden="true"><path d="${arc}" stroke="var(--hero-deep)"/>
+      box.innerHTML = `<svg viewBox="0 0 260 148" aria-hidden="true"><path class="rail" d="${arc}"/>
         <path class="fill" d="${arc}" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1"/>
-        <g class="flag"><line x1="2" x2="36" y1="130" y2="130" stroke="var(--ink)" stroke-width="3"/></g></svg><div class="value"><b></b><span></span></div>`;
-      $("dial").offsetWidth;
+        ${target ? '<g class="flag"><line x1="2" x2="36" y1="130" y2="130" stroke="var(--ink)" stroke-width="3"/></g>' : ""}</svg><div class="value"><b></b><span></span></div>`;
+      box.offsetWidth;
+      gauges.set(box, { now: from, frame: 0 });
     }
-    $("dial").querySelector(".fill").style.strokeDashoffset = 1 - share(value);
-    $("dial").querySelector(".flag").style.transform = `rotate(${share(target) * 180}deg)`;
-    $("dial").querySelector("span").textContent = m === 0 ? "today" : `${m === route.months ? "on arrival" : `month ${m}`}, from ${Math.round(start.score)}`;
-    const text = $("dial").querySelector("b");
-    const from = DIAL.now ?? start.score;
+    const dial = gauges.get(box);
+    box.querySelector(".fill").style.strokeDashoffset = 1 - share(value);
+    if (target) box.querySelector(".flag").style.transform = `rotate(${share(target) * 180}deg)`;
+    box.querySelector("span").textContent = note;
+    const text = box.querySelector("b");
+    const first = dial.now;
     const began = performance.now();
-    cancelAnimationFrame(DIAL.frame);
-    DIAL.now = value;
+    cancelAnimationFrame(dial.frame);
+    dial.now = value;
     if (calm.matches || document.hidden) {
       text.textContent = Math.round(value);
       return;
     }
     const tween = (t) => {
-      const k = Math.min(1, Math.max(0, (t - began) / 900));
-      text.textContent = Math.round(from + (value - from) * (1 - (1 - k) ** 3));
-      if (k < 1) DIAL.frame = requestAnimationFrame(tween);
+      const k = Math.min(1, Math.max(0, (t - began) / 700));
+      dial.now = first + (value - first) * (1 - (1 - k) ** 3); // a new move starts from here
+      text.textContent = Math.round(dial.now);
+      if (k < 1) dial.frame = requestAnimationFrame(tween);
     };
-    text.textContent = Math.round(from);
-    DIAL.frame = requestAnimationFrame(tween);
+    text.textContent = Math.round(first);
+    dial.frame = requestAnimationFrame(tween);
+  }
+
+  function renderDial() {
+    const { scores, target, start, route } = view;
+    const m = view.dial;
+    gauge($("dial"), { value: scores[m], from: start.score, target, note: m === 0 ? "today" : `${m === route.months ? "on arrival" : `month ${m}`}, from ${Math.round(start.score)}` });
   }
 
   /* ---------- where the points come from ---------- */
@@ -585,7 +605,9 @@ globalThis.MoneyScore.start = function (visitor) {
     const show = reachable && route.months > 0;
     view.odds = null;
     $("odds").hidden = !show;
-    $("odds-link").textContent = "";
+    tile("tile-odds", show ? "…" : "–", show ? "Trying 300 futures" : "No route to test yet");
+    tile("tile-when", show ? "…" : "–", show ? "Pricing each month" : reachable ? "Set a higher target to see it" : "Needs a target within reach");
+    $("when-block").hidden = !show;
     document.querySelectorAll("[data-life]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.life === settings.life));
     if (!show) return;
     $("odds-title").textContent = "How sure is this date?";
@@ -619,7 +641,7 @@ globalThis.MoneyScore.start = function (visitor) {
     });
   }
 
-  const by = (m) => monthYear(K.arrival(view.begins, view.start.startDay, m));
+  const by = (m, brief) => (brief ? (d) => date(d, { month: "short", year: "numeric" }) : monthYear)(K.arrival(view.begins, view.start.startDay, m));
 
   function oddsText() {
     const { odds, route } = view;
@@ -634,9 +656,17 @@ globalThis.MoneyScore.start = function (visitor) {
     const labels = monthLabels(odds.by.length);
     $("odds-title").textContent = odds.sureBy == null ? "This date needs some luck" : odds.sureBy === route.months ? `Fairly sure by ${by(odds.sureBy)}` : `Plan for ${by(route.months)}, count on ${by(odds.sureBy)}`;
     $("odds-text").textContent = oddsText();
-    $("odds-link").textContent = `${Math.round(odds.onTime * 100)}% chance of being on time`;
+    tile("tile-odds", `${Math.round(odds.onTime * 100)}%`, odds.sureBy != null ? `80% sure by ${by(odds.sureBy)}` : "Never 80% sure in the months tested");
+    showWhen(still);
     draw("fan", G.fan, { labels, low: odds.low, middle: odds.middle, high: odds.high, samples: odds.samples, plan: scores, target }, still);
     draw("chance", G.odds, { labels, by: odds.by, mark: route.months }, still);
+  }
+
+  function showWhen(still) {
+    if (!view.odds) return;
+    view.when = tools.showWhen(view.odds, monthLabels(view.odds.by.length), still);
+    const { best, short, saving } = view.when;
+    tile("tile-when", short, best?.month ? `${lakh(saving)} cheaper than ${view.when.months[0].cost === null ? "applying early" : "today"}` : best ? "Waiting costs more than it saves" : "No published rate for your score yet");
   }
 
   function showCushions(rows) {
@@ -669,6 +699,7 @@ globalThis.MoneyScore.start = function (visitor) {
       title: $("headline").textContent,
       summary: $("subline").textContent,
       facts: [["Today", Math.round(start.score)], ["On arrival", Math.round(route.score)], ["Beyond regular bills", rs(route.money)], loan.saving > 0 ? ["Home loan saving", lakh(loan.saving)] : ["Usual way", usual?.months ? months(usual.months) : "–"]],
+      colours: look.palette(),
       scores, target, usual: compare,
       labels: monthLabels(Math.max(scores.length, compare?.length || 0)),
       points: { from: start.score, to: route.score, parts: view.points },
@@ -677,8 +708,8 @@ globalThis.MoneyScore.start = function (visitor) {
       factors: factorsOf(),
       impact: view.impact,
       loan: {
-        text: `${lakh(amount)} over ${years} years, compared with a score of 800. SBI’s lowest rates, as listed by Ambak in November 2026.`,
-        slabs: loan.extra.map((s) => ({ ...s, tag: s.min === here?.min && s.min === there?.min ? "You" : s.min === here?.min ? "You today" : s.min === there?.min ? "After your route" : "" })),
+        text: `${lakh(amount)} over ${years} years, against a score of ${W.SLABS[0].min}. Cheapest published rates, ${W.CHECKED}.${view.when?.best ? ` Best month to apply: ${view.when.short === "Now" ? "now" : view.when.short}.` : ""}`,
+        slabs: loan.extra.map((s) => ({ ...s, tag: s.min === here?.min && s.min === there?.min ? "you" : s.min === here?.min ? "today" : s.min === there?.min ? "on arrival" : "" })),
       },
       firstMonth: {
         title: "Month 1 in pictures", dates: `${fullDate(K.dateOf(view.begins, start.startDay, 1, 0))} to ${fullDate(K.arrival(view.begins, start.startDay, 1))}`,
@@ -704,7 +735,7 @@ globalThis.MoneyScore.start = function (visitor) {
     $("theme").innerHTML = ICONS[theme()];
     $("theme").setAttribute("aria-label", theme() === "dark" ? "Use light theme" : "Use dark theme");
     $("theme").title = $("theme").getAttribute("aria-label");
-    document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue("--hero").trim();
+    look.refresh();
   }
   const systemDark = matchMedia("(prefers-color-scheme: dark)");
   const themeChoice = () => {
@@ -724,21 +755,10 @@ globalThis.MoneyScore.start = function (visitor) {
     }
     const next = choice === "auto" ? (systemDark.matches ? "dark" : "light") : choice;
     if (next === theme()) return;
-    const change = () => {
+    look.spread(() => {
       document.documentElement.dataset.theme = next;
       showTheme();
-    };
-    if (!document.startViewTransition || calm.matches || !from) return change();
-    // The new theme spreads out from the button.
-    const r = from.getBoundingClientRect();
-    const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
-    const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-    document.startViewTransition(change).ready.then(() => {
-      document.documentElement.animate(
-        { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`] },
-        { duration: 550, easing: "ease-in-out", pseudoElement: "::view-transition-new(root)" },
-      );
-    }).catch(() => {}); // skipped transitions still change the theme
+    }, from);
   }
 
   let playing = 0;
@@ -776,30 +796,22 @@ globalThis.MoneyScore.start = function (visitor) {
   /* ---------- what it is worth ---------- */
 
   function renderWorth() {
-    const { amount, years } = state.loan;
+    const { amount, years, wait } = state.loan;
     const { route, start, reachable } = view;
     const w = W.worth(start.score, route.score, amount, years);
     const reach = Math.round(route.score);
-    const wait = route.months;
     $("loan-amount").value = amount;
     $("loan-years").value = years;
-    $("worth-title").textContent = w.saving > 0 ? `Reaching ${reach} could save you ${lakh(w.saving)}` : `What a better score saves`;
+    $("loan-wait").value = wait;
+    $("worth-title").textContent = w.saving > 0 ? `Reaching ${reach} could save you ${lakh(w.saving)}` : "What a better score saves";
     const parts = [];
     if (w.saving > 0) {
-      parts.push(`On a ${lakh(amount)} home loan over ${years} years, that is ${rs(w.emiDrop)} less every month: ${w.after.rate}% interest instead of ${w.before.rate}%.`);
-      parts.push(`Waiting ${months(wait)} before you apply is worth about ${lakh(w.saving / wait)} for each month you wait.`);
-      if (w.belowLowest) parts.push(`This compares with the ${w.before.label} slab. Your score today is below every slab listed, so getting approved at all is the first win.`);
-    } else if (w.belowLowest)
-      parts.push(`Your score today is below every slab listed, so the first win is getting approved. Beyond that, each slab you climb cuts the interest.`);
-    else parts.push(reachable ? "Your route stays inside one slab. Try a higher target to see what the next slab saves." : "Each slab you climb cuts the interest.");
+      parts.push(`On a ${lakh(amount)} home loan over ${years} years, that is ${rs(w.emiDrop)} less every month: ${w.after.rate.toFixed(2)}% interest instead of ${w.before.rate.toFixed(2)}%, at the cheapest bank for each score.`);
+      if (w.belowLowest) parts.push(`This compares with a score of ${w.before.label}. No bank here publishes a rate for your score today, so getting approved at all is the first win.`);
+    } else if (w.belowLowest) parts.push("No bank here publishes a rate for your score today, so the first win is getting approved. After that, each step you climb cuts the interest.");
+    else parts.push(reachable ? "Your route stays on one step. Try a higher target to see what the next one saves." : "Each step you climb cuts the interest.");
     $("worth-text").textContent = parts.join(" ");
-
-    const most = Math.max(...w.extra.map((s) => s.amount), 1);
-    const here = W.slabFor(start.score);
-    const there = W.slabFor(route.score);
-    draw("slabs", (box) => (box.innerHTML = w.extra.map((s) => `<div class="slab">
-      <div><span>${s.label}${here?.min === s.min ? "<em>You today</em>" : ""}${there?.min === s.min && there !== here ? "<em>After your route</em>" : ""}</span><span>${s.rate}%</span></div>
-      <div class="line"><i style="width:${((s.amount / most) * 72).toFixed(1)}%"></i><b>${s.amount ? lakh(s.amount) : "None"}</b></div></div>`).join("")));
+    tile("tile-worth", w.saving > 0 ? lakh(w.saving) : "–", w.saving > 0 ? `${w.before.rate.toFixed(2)}% falls to ${w.after.rate.toFixed(2)}%` : "Your route stays on one rate step");
   }
 
   /* ---------- report check ---------- */
@@ -822,6 +834,7 @@ globalThis.MoneyScore.start = function (visitor) {
     $("report-title").textContent = issues.length
       ? `${issues.length} thing${issues.length === 1 ? "" : "s"} to fix in your report`
       : accounts.length ? "No errors found in your report" : "Check your report for errors";
+    tile("tile-report", issues.length ? `${issues.length} to fix` : accounts.length ? "No errors" : "Not checked", issues.length ? "Your complaint letter is ready" : accounts.length ? `${accounts.length} ${accounts.length === 1 ? "entry" : "entries"} checked` : "Add your report entries");
     $("edit-report").textContent = accounts.length ? "Edit report entries" : "Add report entries";
     $("issues").innerHTML = issues.length
       ? issues.map((i) => {
@@ -852,7 +865,9 @@ globalThis.MoneyScore.start = function (visitor) {
     renderPoints();
     renderOdds();
     renderWorth();
+    tools.renderBanks();
     renderTable();
+    syncViews();
   }
 
   function selectMonth(m, focus) {
@@ -864,6 +879,18 @@ globalThis.MoneyScore.start = function (visitor) {
     renderMonth();
     if (focus) document.querySelector(`.stone[data-month="${m}"]`)?.focus();
   }
+
+  /* ---------- playing with it ---------- */
+
+  function setTarget(score) {
+    state.input.target = score;
+    state.pick = 0;
+    keep();
+    compute();
+    location.hash = "#route";
+    toast(`Your target is now ${score}.`);
+  }
+  const tools = globalThis.MoneyScore.tools({ $, state, esc, rs, pct, months, lakh, calm, draw, gauge, meter, by, setTarget, current: () => view, factorNames: FACTORS });
 
   /* ---------- editor ---------- */
 
@@ -978,6 +1005,7 @@ globalThis.MoneyScore.start = function (visitor) {
     state.events.clear();
     listPeople();
     compute();
+    tools.freshWhatIf();
     renderReport();
   }
 
@@ -987,13 +1015,69 @@ globalThis.MoneyScore.start = function (visitor) {
     closeMenu();
   };
 
-  /* ---------- the menu on small screens ---------- */
+  /* ---------- one section at a time ---------- */
 
   const page = document.querySelector(".page");
+  const VIEWS = { route: ["route", "overview"], month: ["month"], whatif: ["whatif"], banks: ["banks"], points: ["points"], odds: ["odds"], report: ["report"], how: ["how"] };
+  const links = [...document.querySelectorAll(".side nav a, .tabs a")];
+  let open = "route";
+
+  /** Charts measure their box, so they are drawn when their section is on screen. */
+  function paint(still) {
+    if (open === "route") drawChart(!still);
+    if (open === "month") drawMonthCharts(still);
+    if (open === "points") renderPoints(true);
+    if (open === "odds") showOdds(still);
+    if (open === "banks") {
+      showWhen(still);
+      tools.drawStairs(still);
+    }
+  }
+
+  function markLink() {
+    links.forEach((a) => {
+      if (a.hash === `#${open}`) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    });
+    const link = document.querySelector(`.side nav a[href="#${open}"]`);
+    Object.assign($("pill").style, { height: `${link.offsetHeight}px`, width: `${link.offsetWidth}px`, transform: `translateY(${link.offsetTop}px)` });
+  }
+
+  /** A section can have nothing to show, for example when the target is already reached. */
+  const empty = (name) => $(name).hidden;
+  function syncViews() {
+    links.forEach((a) => (a.hidden = empty(a.hash.slice(1))));
+    if (empty(open)) showView("#route");
+    else markLink();
+  }
+
+  function showView(hash) {
+    const name = hash.slice(1);
+    if (!(name in VIEWS) || empty(name)) return;
+    const changed = name !== open;
+    open = name;
+    for (const [key, ids] of Object.entries(VIEWS)) ids.forEach((id) => $(id).classList.toggle("off", key !== name));
+    markLink();
+    if (!changed) return;
+    stopPlaying();
+    scrollTo({ top: 0, behavior: "instant" });
+    paint();
+  }
+  addEventListener("hashchange", () => {
+    showView(location.hash || "#route");
+    const heading = $(open).querySelector("h1, h2");
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+    scrollTo({ top: 0, behavior: "instant" });
+  });
+  for (const ids of Object.values(VIEWS).slice(1)) ids.forEach((id) => $(id).classList.add("off"));
+
+  /* ---------- the menu on small screens ---------- */
+
   function openMenu() {
     $("side").classList.add("open");
     $("shade").hidden = false;
-    page.inert = document.querySelector(".topbar").inert = true;
+    page.inert = document.querySelector(".topbar").inert = document.querySelector(".tabs").inert = true;
     $("menu").setAttribute("aria-expanded", "true");
     $("shut").focus();
   }
@@ -1001,11 +1085,15 @@ globalThis.MoneyScore.start = function (visitor) {
     if (!$("side").classList.contains("open")) return;
     $("side").classList.remove("open");
     $("shade").hidden = true;
-    page.inert = document.querySelector(".topbar").inert = false;
+    page.inert = document.querySelector(".topbar").inert = document.querySelector(".tabs").inert = false;
     $("menu").setAttribute("aria-expanded", "false");
-    if (refocus) $("menu").focus();
+    if (refocus) opener.focus();
   }
-  $("menu").onclick = openMenu;
+  let opener = $("menu");
+  for (const id of ["menu", "more"]) $(id).onclick = () => {
+    opener = $(id);
+    openMenu();
+  };
   $("shut").onclick = $("shade").onclick = () => closeMenu(true);
   $("side").addEventListener("click", (e) => e.target.closest("a") && closeMenu());
   document.addEventListener("keydown", (e) => e.key === "Escape" && closeMenu(true));
@@ -1059,7 +1147,7 @@ globalThis.MoneyScore.start = function (visitor) {
 
   /* ---------- account settings ---------- */
 
-  const COLOURS = { rose: "Rose", plum: "Plum", night: "Night", teal: "Teal" };
+  const COLOURS = { rose: "Match theme", plum: "Plum", night: "Night", teal: "Teal" };
   const PERSON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg>';
 
   function showSettings() {
@@ -1154,6 +1242,7 @@ globalThis.MoneyScore.start = function (visitor) {
     settings = A.cleanSettings({ name: visitor.name });
     state.done.clear();
     setTheme("auto");
+    look.setAccent("rose");
     showSettings();
     choose("anushka", samples.anushka);
     $("settings").close();
@@ -1217,12 +1306,13 @@ globalThis.MoneyScore.start = function (visitor) {
       toast("Selected. Press Ctrl+C or Cmd+C to copy.");
     }
   };
-  for (const [id, key] of [["loan-amount", "amount"], ["loan-years", "years"]])
+  for (const [id, key] of [["loan-amount", "amount"], ["loan-years", "years"], ["loan-wait", "wait"]])
     $(id).onchange = (e) => {
       const { min, max } = e.target;
       state.loan[key] = Math.min(Number(max), Math.max(Number(min), Math.round(Number(e.target.value)) || Number(min)));
       renderWorth();
-      renderLead();
+      tools.showBanks();
+      showWhen();
     };
   $("target").oninput = (e) => ($("target-out").textContent = e.target.value);
   $("target").onchange = (e) => {
@@ -1263,29 +1353,13 @@ globalThis.MoneyScore.start = function (visitor) {
   showSettings();
   const own = saved();
   choose(own ? "mine" : "anushka", own || samples.anushka);
-  // Highlight the section being read.
-  const links = [...document.querySelectorAll(".side nav a")];
-  function markSection(hash) {
-    links.forEach((a) => a.toggleAttribute("aria-current", a.hash === hash));
-    const link = links.find((a) => a.hash === hash);
-    Object.assign($("pill").style, { width: `${link.offsetWidth}px`, height: `${link.offsetHeight}px`, transform: `translate(${link.offsetLeft}px, ${link.offsetTop}px)` });
-  }
-  const spy = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) if (e.isIntersecting) markSection(`#${e.target.id}`);
-    },
-    { rootMargin: "-30% 0px -65% 0px" },
-  );
-  links.forEach((a) => spy.observe(document.querySelector(a.hash)));
+  if (location.hash) showView(location.hash);
 
-  let width = $("chart").clientWidth;
+  let width = page.clientWidth;
   const resize = new ResizeObserver(() => {
-    if ($("chart").clientWidth === width) return;
-    width = $("chart").clientWidth;
-    drawChart();
-    drawMonthCharts(true);
-    renderPoints(true);
-    showOdds(true);
+    if (page.clientWidth === width) return;
+    width = page.clientWidth;
+    paint(true);
   });
-  resize.observe($("chart"));
+  resize.observe(page);
 };

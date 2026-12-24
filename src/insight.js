@@ -219,8 +219,8 @@
     const at = (q) => sorted.map((list) => list[Math.min(runs - 1, Math.floor(q * runs))]);
     const by = every.map((m) => futures.filter((f) => f.arrived !== null && f.arrived <= m).length / runs);
     const sure = by.findIndex((x) => x >= SURE);
-    const samples = futures.slice(0, 40).map((f) => f.scores);
-    return { samples, low: at(0.1), middle: at(0.5), high: at(0.9), by, onTime: by[planned], sureBy: sure < 0 ? null : sure };
+    const all = futures.map((f) => f.scores);
+    return { runs: all, samples: all.slice(0, 40), low: at(0.1), middle: at(0.5), high: at(0.9), by, onTime: by[planned], sureBy: sure < 0 ? null : sure };
   }
 
   /**

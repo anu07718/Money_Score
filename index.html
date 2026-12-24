@@ -12,6 +12,7 @@
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/logo.png">
   <script src="src/theme.js"></script>
+  <link rel="stylesheet" href="colours.css">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="site.css">
 </head>
@@ -20,8 +21,9 @@
   <div class="wide">
   <header class="band hero">
     <div class="top">
-      <a class="brand" href="./"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M7 57V30a25 25 0 0 1 50 0v27a4 4 0 0 1-4 4H11a4 4 0 0 1-4-4z" fill="#c92a62"/><path class="draw" pathLength="1" d="M18 50V35L30 46 46 25V50" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Money Score</a>
+      <a class="brand" href="./"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M7 57V30a25 25 0 0 1 50 0v27a4 4 0 0 1-4 4H11a4 4 0 0 1-4-4z" fill="var(--brand)"/><path class="draw" pathLength="1" d="M18 50V35L30 46 46 25V50" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Money Score</a>
       <div class="top-links">
+        <div class="hues" data-colours role="group" aria-label="Theme colour"></div>
         <button type="button" id="theme" class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>
         <a class="quiet out" href="sign-in.html">Sign in</a><a class="solid in" href="app.html">Open my plan</a>
       </div>
@@ -73,10 +75,12 @@
     <section class="band">
       <h2>Also in your account</h2>
       <div class="four">
-        <div><h3>Report check</h3><p>Finds duplicate loans, wrong balances and loans that are not yours, then writes the complaint letter.</p></div>
-        <div><h3>What it is worth</h3><p>Shows how much interest a better score could save on a home loan.</p></div>
-        <div><h3>Calendar reminders</h3><p>Puts each payment in the calendar you already use, on its date.</p></div>
-        <div><h3>PDF plan</h3><p>Your route, charts, checklist and letter in one file to print or send.</p></div>
+        <div class="panel"><h3>What-if simulator</h3><p>Move a slider and see the score change. It also shows the best way to split the same money across your cards.</p></div>
+        <div class="panel"><h3>Compare banks</h3><p>What banks publish for a home loan at your score, and how many more points get you a cheaper one.</p></div>
+        <div class="panel"><h3>Best month to apply</h3><p>Weighs a lower rate against the cost of waiting, across 300 simulated futures.</p></div>
+        <div class="panel"><h3>Report check</h3><p>Finds duplicate loans, wrong balances and loans that are not yours, then writes the complaint letter.</p></div>
+        <div class="panel"><h3>Calendar reminders</h3><p>Puts each payment in the calendar you already use, on its date.</p></div>
+        <div class="panel"><h3>PDF plan</h3><p>Your route, charts, checklist and letter in one file to print or send.</p></div>
       </div>
     </section>
 

@@ -46,14 +46,16 @@ The smallest product that answers the whole question is a **route**, a **dated t
 | ⚠️ | **What would hurt most** | How many months would each mistake cost me? |
 | 🧩 | **Points split** | Which action earned which points? |
 | 🌊 | **Money flow and calendar** | Where does this month's money go, and which days matter? |
-| 🏠 | **Savings** | What is a better score worth on a home loan? |
+| 🎚️ | **What-if simulator** | If I pay ₹30,000, ask for a higher limit or miss a payment, where does my score go? |
+| 🏦 | **Compare banks** | What do banks publish for my score, and how many more points get me a cheaper loan? |
+| 🗓️ | **Best month to apply** | Should I ask for the loan now, or wait for a better score? |
 | 🔍 | **Report check** | Is my report wrong, and what do I write to the bureau? |
 | 📄 | **Illustrated PDF** | Can I print the plan, with its charts, checklist and letter? |
 | ⏰ | **Calendar reminders** | How do I get each payment into the calendar I already use? |
 | 🔐 | **Accounts** | Can I sign up with email, Google, Apple or Microsoft, and keep my plan apart from other people using this browser? |
-| 👤 | **Account settings** | Can I set my name, card colour, theme and reminder time, and back up or delete my data? |
+| 👤 | **Account settings** | Can I set my name, colours and reminder time, and back up or delete my data? |
 
-It has light and dark themes, works on phones, and turns animation off for people who ask their device for less motion.
+It comes in pink, blue, purple and green, each in light and dark. It works on phones, and turns animation off for people who ask their device for less motion.
 
 ---
 
@@ -69,6 +71,7 @@ It has light and dark themes, works on phones, and turns animation off for peopl
 | Times payments to each statement date | – | – | – | ✅ |
 | Shows the odds of the date | – | – | – | ✅ |
 | Replans when life changes | – | – | – | ✅ |
+| Tells you which month to apply for a loan | – | – | – | ✅ |
 
 <sub>This compares the usual form of each type of tool. Single products vary, and some do more.</sub>
 
@@ -78,17 +81,29 @@ It has light and dark themes, works on phones, and turns animation off for peopl
 
 **3. 📅 Dates, not just amounts.** Extra payments land before the card's statement date whenever the cash allows, and never at the cost of a later bill.
 
-**4. 📬 A complaint that protects your compensation.** If a report error is not fixed within 30 days, the borrower is owed ₹100 a day, but only if the complaint included [a bank account or UPI ID](https://www.indusind.bank.in/content/dam/indusind-corporate/Other/important-circulars/statutory-display/FAQ-on-Bureau-Data-Reporting-Customer-Dispute.pdf). The drafted letter asks for it.
+**4. 🗓️ The best month to ask for a loan.** Comparison sites show rates for today's score. Money Score follows your score through the same 300 futures and prices every month: the interest at published bank rates, plus what waiting costs you. For Anushka, on ₹30 lakh over 20 years with ₹20,000 a month in rent, the answer is **July 2027**, about **₹4.9 lakh** cheaper than applying today. That is two months after the plan's own date, because plans often run late.
 
-**How I checked this.** In December 2026 I searched public GitHub projects and Indian credit apps. I found score predictors, simulators such as [Credit Karma's](https://www.creditkarma.com/tools/credit-score-simulator) and [OneScore's](https://freo.money/credit/best-credit-score-check-apps/), payoff planners, dispute-letter tools and AI coaches. None advertised a dated plan with odds attached. That is a search, not proof that none exists.
+**5. 🎚️ A simulator that also splits the money.** Most simulators ask how much you will pay. This one also works out which card should get it. ₹30,000 split evenly takes Anushka to about 688 in three months. The knapsack's split of the same money reaches about 694.
+
+**6. 📬 A complaint that protects your compensation.** If a report error is not fixed within 30 days, the borrower is owed ₹100 a day, but only if the complaint included [a bank account or UPI ID](https://www.indusind.bank.in/content/dam/indusind-corporate/Other/important-circulars/statutory-display/FAQ-on-Bureau-Data-Reporting-Customer-Dispute.pdf). The drafted letter asks for it.
+
+**How I checked this.** In December 2026 I searched public GitHub projects and Indian credit apps. I found score predictors, simulators such as [Credit Karma's](https://www.creditkarma.com/tools/credit-score-simulator) and [OneScore's](https://freo.money/credit/best-credit-score-check-apps/), payoff planners, dispute-letter tools and AI coaches. None advertised a dated plan with odds attached, or a month to apply worked out from it. That is a search, not proof that none exists.
 
 ---
 
 ## 📸 See it
 
-**Light and dark**
+**Four colours, light and dark.** Every text colour is checked for contrast by a test.
 
-![The route page in the light rose theme and the dark theme](docs/themes.png)
+![The route page in pink, blue, purple and green](docs/themes.png)
+
+**What if?** Move a slider, and the score, the loan rate and the best split across cards all follow.
+
+![What-if simulator: sliders, a score dial, the best split of the money across three cards, and what moves by factor](docs/whatif.png)
+
+**Compare banks, and pick the month to apply**
+
+![The best month to apply, four banks compared at a score, and the cheapest published rate at each score](docs/banks.png)
 
 **One month in four charts.** Top left is the rupee curve: the yellow band marks the best step.
 
@@ -116,7 +131,7 @@ It has light and dark themes, works on phones, and turns animation off for peopl
 
 **Account settings and calendar reminders**
 
-![The account settings window in the light theme and the calendar window in the dark theme](docs/windows.png)
+![The account settings window in blue and the calendar window in the dark theme](docs/windows.png)
 
 **Report check with the drafted complaint**
 
@@ -124,7 +139,7 @@ It has light and dark themes, works on phones, and turns animation off for peopl
 
 **On a phone**
 
-![Three phone screens: route, directions in dark theme, and calendar](docs/phone.png)
+![Three phone screens: route in pink, what-if in blue, and banks in dark green](docs/phone.png)
 
 </details>
 
@@ -151,12 +166,13 @@ flowchart TB
   subgraph SMART["🔮 INSIGHT"]
     direction LR
     S1["insight.js<br/>odds, points split,<br/>rupee curve"]
-    S2["money.js<br/>home loan savings"]
+    S2["banks.js<br/>bank rates and<br/>best month to apply"]
+    S4["whatif.js<br/>simulator"]
     S3["report.js<br/>error check<br/>and letter"]
   end
   subgraph UI["🎨 SCREEN"]
     direction LR
-    U3["gate.js + auth.js<br/>sign-in with Clerk"] --> U0["account.js<br/>settings, backup,<br/>input checks"] --> U1["app.js<br/>page and editor"] --> U2["charts.js<br/>animated charts"]
+    U3["gate.js + auth.js<br/>sign-in with Clerk"] --> U0["account.js<br/>settings, backup,<br/>input checks"] --> U1["app.js + tools.js<br/>page and editor"] --> U2["charts.js<br/>animated charts"]
   end
   subgraph OUT["📤 TAKE AWAY"]
     direction LR
@@ -167,9 +183,11 @@ flowchart TB
   I3 --> C3
   I2 --> S3
   C3 --> S1
-  C3 --> S2
+  S1 --> S2
+  C2 --> S4
   S1 --> U1
   S2 --> U1
+  S4 --> U1
   S3 --> U1
   U1 --> O1
   U1 --> O2
@@ -182,7 +200,7 @@ flowchart TB
   classDef out fill:#00806a,stroke:#004d40,color:#ffffff,stroke-width:2px
   class I1,I2,I3 input
   class C1,C2,C3 core
-  class S1,S2,S3 smart
+  class S1,S2,S3,S4 smart
   class U0,U1,U2,U3 screen
   class O1,O2 out
   style IN fill:#dcebfc,stroke:#257de0,color:#134a8a
@@ -243,6 +261,8 @@ flowchart TB
 | Which card gets which rupee, and by when? | **Multiple-choice knapsack with deadlines** (dynamic programming) | Bands make greedy choices fail | `src/month.js` |
 | Which moves, in which month? | **Multi-criteria shortest path** on a month-by-month graph, with **Pareto pruning** and a **bitmask** of one-off moves already used | "Fast" and "cheap" conflict, so there is no single best path | `src/route.js` |
 | How likely is the date? | **Monte Carlo simulation**, replanning every month, with the same luck for every plan compared | A single best-case date hides the risk | `src/insight.js` |
+| Which month should I apply for a loan? | **Expected cost** of each month over the same 300 futures: interest at the cheapest published rate, plus the cost of waiting. The earliest month within 0.25% of the loan of the cheapest wins | Judges a month on how things usually go, not on the plan going well | `src/banks.js` |
+| How should this money be split? | The same **knapsack**, run on every move of the slider, next to an even split | Reuses the planner, so the simulator and the route agree | `src/whatif.js` |
 | How many points did each action earn? | **Shapley values** over all subsets of actions, held as **bitmasks** | Actions overlap, so simple differences depend on the order you count them | `src/insight.js` |
 | Is this the same loan listed twice? | **Union-find** over pairs matched by **edit distance**, amount and date | If A matches B and B matches C, all three are one loan, even when A and C look different | `src/report.js` |
 
@@ -290,6 +310,9 @@ This shows the planner is good **under this score model**. It is not evidence ab
 - 500 random people: extra payments never cause a missed bill, this month or next. This test caught a real bug, where next month's minimum due could be higher than forecast.
 - The route search is compared with trying every combination over three months.
 - Bad events never raise the score or shorten the trip.
+- The simulator's split is checked against brute force, never scores below an even split, and always spends exactly the money given.
+- The best month to apply is checked against pricing every month by hand, and the cheapest bank is checked at every score from 550 to 900.
+- All text in all eight colour themes meets a contrast of 4.5 to 1.
 - Points per action always add up to the total gain, and match averaging over every possible order.
 - Money in equals money out in every month's flow chart, and the rupee curve never falls.
 - The odds are repeatable, never fall over time, and get worse in a bumpier life.
@@ -319,7 +342,8 @@ npm test
 - The odds depend on assumed rates of surprise costs, late salaries, overspending and refused requests. They are not measured data.
 - It assumes half of any improvement shows up each month, while drops land at once.
 - The route search keeps at most 24 candidates a month, so it is a beam search: strong, not provably optimal.
-- Home loan rates are SBI's lowest per slab, [as listed by an aggregator in November 2026](https://ambak.com/home-loans/sbi-home-loans/interestrate). They change often and live in one table in `src/money.js`.
+- Bank rates were read on each bank's own page on 24 December 2026, for salaried borrowers: [Union Bank of India](https://www.unionbankofindia.bank.in/pdf/retail_roi.pdf), [Punjab National Bank](https://pnb.bank.in/Retail-Advances-interst-rate-on-advances-linked-to-mclr.html), [Punjab & Sind Bank](https://punjabandsind.bank.in/content/prlr) and [ICICI Bank](https://www.icici.bank.in/personal-banking/loans/home-loan/interest-rates). The PNB and ICICI offers end on 31 December 2026. They live in one table in `src/banks.js`. Banks that publish only a range are listed apart, without a guess.
+- The home loan figures assume the rate stays the same for the whole loan. Banks also look at income, the property and your history.
 - Accounts for the report check are typed in by hand for now.
 - Signing in on another device does not bring your numbers along. They live in one browser, and a backup file moves them.
 - Sign-in runs on a Clerk development app, which allows 100 users. A public launch needs a production app on its own domain.
@@ -340,6 +364,7 @@ index.html            homepage
 sign-in.html, sign-up.html
 app.html              dashboard
 styles.css, site.css  look, and what only the homepage and sign-in pages use
+colours.css           the four colour themes, made by scripts/colours.js
 src/home.js           homepage
 src/auth.js           Clerk: key, colours, loading
 src/login.js          sign-in and sign-up forms
@@ -347,7 +372,8 @@ src/gate.js           opens the dashboard for the right person
 src/score.js          score model
 src/month.js          one month: cash flow, knapsack
 src/route.js          many months: route search, rerouting
-src/money.js          what a score is worth on a home loan
+src/banks.js          bank rates by score, best month to apply
+src/whatif.js         what-if simulator
 src/report.js         report check and complaint letter
 src/account.js        form fields, settings, backup and input checks
 src/calendar.js       real dates and the calendar file
@@ -355,11 +381,13 @@ src/directions.js     a planned month as dated instructions
 src/insight.js        points per action, odds of arriving
 src/charts.js         charts
 src/pdf.js            PDF of the plan
-src/theme.js          light or dark, before the first paint
+src/theme.js          colour, and light or dark, before the first paint
 src/profiles.js       sample people
+src/tools.js          what-if and banks sections
 src/app.js            drawing and the editor
 test/                 tests
 scripts/compare.js    planner against the usual way
+scripts/colours.js    builds the colour themes and checks contrast
 assets/               logo and fonts
 vendor/               jsPDF 4.2.1 and the PDF font, loaded only when a PDF is made
 ```

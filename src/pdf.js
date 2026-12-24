@@ -5,14 +5,15 @@
  */
 (function (root) {
   const MS = (root.MoneyScore = root.MoneyScore || {});
-  const ROSE = [201, 42, 98];
-  const DEEP = [122, 18, 64];
-  const INK = [43, 10, 24];
-  const SOFT = [110, 70, 85];
-  const RULE = [243, 213, 223];
-  const TINT = [255, 244, 248];
   const WHITE = [255, 255, 255];
-  const HUES = { s1: [214, 51, 108], s2: [37, 125, 224], s3: [242, 166, 0], s4: [0, 168, 136], soft: SOFT, bar: [238, 175, 195] };
+  const PINK = { brand: "#c92a62", "face-b": "#8f1746", ink: "#2b0a18", soft: "#6e4655", rule: "#f3d5df", tint: "#fff1f5", bar: "#eeafc3", s1: "#d6336c", s2: "#257de0", s3: "#f2a600", s4: "#00a888" };
+  // Set from the theme colour each time a PDF is made.
+  let BRAND, DEEP, INK, SOFT, RULE, TINT, HUES;
+  function paint(colours) {
+    const c = Object.fromEntries(Object.entries({ ...PINK, ...colours }).map(([key, hex]) => [key, [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))]));
+    [BRAND, DEEP, INK, SOFT, RULE, TINT] = [c.brand, c["face-b"], c.ink, c.soft, c.rule, c.tint];
+    HUES = { s1: c.s1, s2: c.s2, s3: c.s3, s4: c.s4, soft: c.soft, bar: c.bar };
+  }
   const mix = (c, share) => c.map((v) => Math.round(255 - (255 - v) * share)); // the colour, thinned with white
 
   /** The fonts hold Latin letters and ₹. Anything else would print as an empty box. */
@@ -39,6 +40,7 @@
   }
 
   async function build(report) {
+    paint(report.colours);
     const { ticks } = MS.charts;
     const JsPdf = await library();
     const doc = new JsPdf({ unit: "pt", format: "a4", compress: true });
@@ -318,14 +320,15 @@
       sub: report.loan.text,
       draw(x, top, w, h) {
         const most = Math.max(...report.loan.slabs.map((s) => s.amount), 1);
-        const each = Math.min(32, h / report.loan.slabs.length);
+        const each = Math.min(20, h / report.loan.slabs.length);
+        const zero = x + w * 0.4;
         report.loan.slabs.forEach((s, i) => {
-          const at = top + each * i;
-          text(`${s.label}, at ${s.rate}%`, x, at + 8, { size: 8.5, bold: Boolean(s.tag), color: INK });
-          if (s.tag) text(s.tag, x + w, at + 8, { size: 8.5, bold: true, color: ROSE, align: "right" });
-          const long = Math.max(2, (s.amount / most) * (w - 62));
-          rect(x, at + 12, long, 9, s.tag ? HUES.s1 : HUES.bar, 2);
-          text(s.amount ? short(s.amount) : "None", x + long + 5, at + 20, { size: 8.5, bold: true, color: INK });
+          const mid = top + each * (i + 0.5);
+          const bold = Boolean(s.tag);
+          text(fit(`${s.label}: ${s.rate}%`, w * 0.39, 8, bold), x, mid + 3, { size: 8, bold, color: INK });
+          const long = Math.max(2, (s.amount / most) * (w * 0.6 - 78));
+          rect(zero, mid - 4, long, 8, s.tag ? HUES.s1 : HUES.bar, 2);
+          text(`${s.amount ? short(s.amount) : "None"}${s.tag ? `, ${s.tag}` : ""}`, zero + long + 4, mid + 3, { size: 8, bold, color: INK });
         });
       },
     };
@@ -459,10 +462,10 @@
 
     /* ---------- cover ---------- */
 
-    rect(0, 0, W, 186, ROSE);
+    rect(0, 0, W, 186, BRAND);
     // Faint milestones along the bottom edge, rising to the right.
-    for (let i = 0; i < 9; i++) stone(24 + i * 70, 186, 44, 22 + i * 9, [190, 34, 88]);
-    logo(L, 24, 28, WHITE, ROSE);
+    for (let i = 0; i < 9; i++) stone(24 + i * 70, 186, 44, 22 + i * 9, BRAND.map((v, k) => Math.round(v + (DEEP[k] - v) * 0.25)));
+    logo(L, 24, 28, WHITE, BRAND);
     text("Money Score", L + 35, 44, { size: 15, bold: true, color: WHITE });
     // A name in a script the font lacks would print as question marks, so leave it off.
     const name = plain(report.name) === report.name ? `${report.name}, ` : "";
@@ -522,8 +525,8 @@
       for (const a of month.actions) {
         const [title, why] = rows(a);
         need(title.length * 14 + why.length * 12.5 + 8);
-        doc.setDrawColor(...ROSE).setLineWidth(1).roundedRect(L + 2, y - 9.5, 11, 11, 2, 2, "S");
-        if (a.done) path([[L + 4.6, y - 4], [L + 6.8, y - 1.6], [L + 10.6, y - 6.8]], { stroke: ROSE, width: 1.7 });
+        doc.setDrawColor(...BRAND).setLineWidth(1).roundedRect(L + 2, y - 9.5, 11, 11, 2, 2, "S");
+        if (a.done) path([[L + 4.6, y - 4], [L + 6.8, y - 1.6], [L + 10.6, y - 6.8]], { stroke: BRAND, width: 1.7 });
         text(a.date, L + 24, y, { size: 10.5, color: INK });
         title.forEach((t, i) => text(t, L + 82, y + i * 14, { size: 11, bold: true, color: INK }));
         why.forEach((t, i) => text(t, L + 82, y + title.length * 14 - 1 + i * 12.5, { size: 9.5 }));
@@ -549,9 +552,9 @@
     const pages = doc.getNumberOfPages();
     for (let i = 1; i <= pages; i++) {
       doc.setPage(i);
-      if (i > 1) rect(0, 0, W, 7, ROSE);
+      if (i > 1) rect(0, 0, W, 7, BRAND);
       line(L, H - 40, R, H - 40);
-      logo(L, H - 34, 14, ROSE, WHITE);
+      logo(L, H - 34, 14, BRAND, WHITE);
       text("Scores are estimates, not bureau scores. This is not financial advice. money-score.vercel.app", L + 19, H - 24, { size: 8 });
       text(`${i} of ${pages}`, R, H - 24, { size: 8, align: "right" });
     }

@@ -173,8 +173,8 @@
   }
 
   /** Share of available points per factor, before and after. rows: [{ name, before, after }] in 0..1 */
-  function strengths(box, rows) {
-    box.innerHTML = `<div class="legend"><span><i style="background:var(--bar)"></i>Today</span><span><i style="background:var(--s1)"></i>On arrival</span></div>` +
+  function strengths(box, rows, later = "On arrival") {
+    box.innerHTML = `<div class="legend"><span><i style="background:var(--bar)"></i>Today</span><span><i style="background:var(--s1)"></i>${later}</span></div>` +
       rows.map((r) => `<div class="pair"><div><span>${esc(r.name)}</span><b>${Math.round(r.before * 100)}% → ${Math.round(r.after * 100)}%</b></div>
         <i style="width:${Math.max(1, r.before * 100)}%;background:var(--bar)"></i><i style="width:${Math.max(1, r.after * 100)}%;background:var(--s1)"></i></div>`).join("");
   }
@@ -251,6 +251,70 @@
     }).join("");
   }
 
+  /** The cheapest home loan rate as the score rises: a staircase going down. marks: [[score, name]] */
+  function stairs(box, { slabs, marks }) {
+    const width = usable(box);
+    if (!width) return;
+    const height = 250;
+    const pad = { l: 46, r: 14, t: 26, b: 28 };
+    const steps = [...slabs].reverse(); // lowest score first
+    const [from, to] = [Math.min(580, ...marks.map(([s]) => s - 12)), 850];
+    const rates = steps.map((s) => s.rate);
+    const [lo, hi] = [Math.min(...rates) - 0.25, Math.max(...rates) + 0.25];
+    const x = (v) => pad.l + ((v - from) / (to - from)) * (width - pad.l - pad.r);
+    const y = (v) => height - pad.b - ((v - lo) / (hi - lo)) * (height - pad.t - pad.b);
+    const points = steps.flatMap((s, i) => [[x(s.min), y(s.rate)], [x(steps[i + 1]?.min ?? to), y(s.rate)]]);
+    const at = (score) => slabs.find((s) => Math.round(score) >= s.min);
+    const dots = marks.map(([score, name], i) => {
+      const slab = at(score);
+      const cy = slab ? y(slab.rate) : height - pad.b;
+      const right = x(score) > width - 110;
+      return `<g class="pop-in" style="animation-delay:${900 + i * 150}ms"><circle cx="${x(score)}" cy="${cy}" r="7" fill="${i ? "var(--s1)" : "var(--ink)"}" stroke="var(--behind, var(--ground))" stroke-width="3"/></g>
+        <text class="strong halo" x="${x(score) + (right ? 4 : -4)}" y="${cy - 14}" text-anchor="${right ? "end" : "start"}">${esc(name)}: ${slab ? `${slab.rate.toFixed(2)}%` : "no rate yet"}</text>`;
+    });
+    box.innerHTML = frame(width, height, `Cheapest published rate, from ${rates[0].toFixed(2)}% at ${steps[0].min} down to ${rates[rates.length - 1].toFixed(2)}% at ${steps[steps.length - 1].min}`, `
+      ${ticks(lo, hi, 4).map((t) => `<line class="grid" x1="${pad.l}" x2="${width - pad.r}" y1="${y(t)}" y2="${y(t)}"/><text x="${pad.l - 8}" y="${y(t) + 5}" text-anchor="end">${+t.toFixed(2)}%</text>`).join("")}
+      ${ticks(from, to, width < 420 ? 4 : 6).map((t) => `<text x="${x(t)}" y="${height - 6}" text-anchor="middle">${t}</text>`).join("")}
+      <path class="wash fade" d="${line(points)}L${x(to)},${height - pad.b}L${x(steps[0].min)},${height - pad.b}Z" fill="var(--s1)"/>
+      <path class="draw" pathLength="1" d="${line(points)}" fill="none" stroke="var(--s1)" stroke-width="3" stroke-linejoin="round"/>${dots.join("")}`);
+    hover(box, {
+      count: to - from + 1, x: (i) => x(from + i), top: pad.t, bottom: height - pad.b,
+      html: (i) => `<b>Score ${from + i}</b><br>${at(from + i) ? `${at(from + i).rate.toFixed(2)}%, ${esc(at(from + i).bank)}` : "No published rate"}`,
+    });
+  }
+
+  /** What applying in each month costs beyond the best month. months: [{ cost, rate, interest, waiting }], cost null = no rate yet */
+  function when(box, { labels, months, best }) {
+    const width = usable(box);
+    if (!width) return;
+    const height = 240;
+    const pad = { l: 8, r: 8, t: 30, b: 28 };
+    const extra = months.map((m) => (m.cost === null ? null : Math.max(0, m.cost - months[best].cost)));
+    const most = Math.max(...extra.filter((v) => v !== null), 1);
+    const slot = (width - pad.l - pad.r) / months.length;
+    const bar = Math.min(34, slot * 0.66);
+    const x = (i) => pad.l + slot * (i + 0.5);
+    const floor = height - pad.b;
+    const tall = (v) => (v / most) * (floor - pad.t);
+    const every = Math.ceil(50 / slot);
+    box.innerHTML = frame(width, height, `Extra cost of applying in each month. ${labels[best]} is cheapest.`, `
+      ${extra.map((v, i) => {
+        if (v === null) return `<text x="${x(i)}" y="${floor - 8}" text-anchor="middle">–</text>`;
+        if (i === best) return `<g class="pop-in" style="animation-delay:${i * 40}ms"><path d="M${x(i) - 12},${floor}v-15a12,11 0 0 1 24,0v15z" fill="var(--s1)"/><path d="m${x(i) - 5},${floor - 11} 4,4 7,-8" fill="none" stroke="var(--on-brand)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></g><text class="strong halo" x="${x(i)}" y="${floor - 34}" text-anchor="middle">Best</text>`;
+        const h = Math.max(2, tall(v));
+        const r = Math.min(4, h / 2);
+        const [l, t] = [x(i) - bar / 2, floor - h];
+        const label = v >= 1 && Math.abs(i - best) >= every && i % every === 0;
+        return `<path class="rise" style="animation-delay:${i * 40}ms" d="M${l},${floor}V${t + r}Q${l},${t} ${l + r},${t}H${l + bar - r}Q${l + bar},${t} ${l + bar},${t + r}V${floor}Z" fill="var(--bar)"/>${label ? `<text class="strong halo" x="${x(i)}" y="${t - 7}" text-anchor="middle">+${short(v)}</text>` : ""}`;
+      }).join("")}
+      <line class="axis" x1="${pad.l}" x2="${width - pad.r}" y1="${floor}" y2="${floor}"/>
+      ${labels.map((l, i) => (i % Math.ceil(44 / slot) === 0 ? `<text x="${x(i)}" y="${height - 8}" text-anchor="middle">${esc(l)}</text>` : "")).join("")}`);
+    hover(box, {
+      count: months.length, x, top: pad.t, bottom: floor,
+      html: (i) => (extra[i] === null ? `<b>${esc(labels[i])}</b><br>No published rate in most futures` : `<b>${esc(labels[i])}${i === best ? ": the best month" : extra[i] < 1 ? ": about the same" : `: ${rs(extra[i])} more`}</b><br>Usual rate ${months[i].rate.toFixed(2)}%<br>Interest ${rs(months[i].interest)}<br>Waiting ${rs(months[i].waiting)}`),
+    });
+  }
+
   /** A kilometre stone with a score on it, centred on 0,0. */
   const stone = (score) => `<path class="ring" d="M-21,24V-8a21,19 0 0 1 42,0V24z" fill="var(--panel)" stroke="var(--s1)" stroke-width="3"/>
     <path d="M-19.5,-3V-8a19.5,17.5 0 0 1 39,0V-3z" fill="var(--cap)"/>
@@ -281,5 +345,5 @@
       ${scores.map((s, m) => `<g transform="translate(${x(m).toFixed(1)},${y(s).toFixed(1)}) scale(${size})"><g class="pop-in" style="animation-delay:${Math.round(150 + (m / end) * 1000)}ms">${full(m) ? stone(s) : '<circle r="6" fill="var(--panel)" stroke="var(--s1)" stroke-width="2"/>'}</g></g>`).join("")}`);
   }
 
-  MS.charts = { stone, road, flow, rupee, impact, cash, debt, fan, odds, waterfall, strengths, ticks };
+  MS.charts = { stone, road, flow, rupee, impact, cash, debt, fan, odds, waterfall, strengths, stairs, when, ticks };
 })(globalThis);

@@ -84,10 +84,14 @@
   const root = document.documentElement;
   const showTheme = () => $("theme").setAttribute("aria-label", root.dataset.theme === "dark" ? "Use light theme" : "Use dark theme");
   $("theme").onclick = () => {
-    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-    showTheme();
+    const next = root.dataset.theme === "dark" ? "light" : "dark";
+    globalThis.MoneyScore.look.spread(() => {
+      root.dataset.theme = next;
+      showTheme();
+      globalThis.MoneyScore.look.refresh();
+    }, $("theme"));
     try {
-      localStorage.setItem("money-score-theme", root.dataset.theme);
+      localStorage.setItem("money-score-theme", next);
     } catch {
       // Not remembered, but it still works for this visit.
     }

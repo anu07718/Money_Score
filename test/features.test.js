@@ -1,23 +1,60 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-for (const f of ["score", "month", "route", "money", "report", "calendar", "profiles"]) require(`../src/${f}.js`);
-const { money, report, calendar, month, samples } = globalThis.MoneyScore;
+for (const f of ["score", "month", "route", "banks", "report", "calendar", "profiles"]) require(`../src/${f}.js`);
+const { banks, report, calendar, month, samples } = globalThis.MoneyScore;
 
 const loan = (over) => ({ lender: "Sahyadri Bank", kind: "Personal loan", last4: "", amount: 100000, opened: "2025-01", status: "open", balance: 5000, paidOff: false, notMine: false, ...over });
 const types = (list, lates) => report.findIssues(list, lates).map((i) => i.type);
 
 test("EMI matches the published figure for ₹50 lakh, 20 years, 7.5%", () => {
-  assert.equal(Math.round(money.emi(5e6, 7.5, 240)), 40280);
-  assert.equal(money.emi(1200, 0, 12), 100);
+  assert.equal(Math.round(banks.emi(5e6, 7.5, 240)), 40280);
+  assert.equal(banks.emi(1200, 0, 12), 100);
 });
 
 test("a better slab always costs less, and no change saves nothing", () => {
-  const w = money.worth(660, 755, 3e6, 20);
+  const w = banks.worth(660, 755, 3e6, 20);
   assert.ok(w.saving > 0 && w.emiDrop > 0);
-  assert.equal(money.worth(755, 790, 3e6, 20).saving, 0);
-  assert.equal(money.worth(588, 660, 3e6, 20).saving, 0, "below the lowest slab we claim no saving");
-  assert.ok(money.worth(588, 700, 3e6, 20).belowLowest);
+  assert.equal(banks.worth(755, 790, 3e6, 20).saving, 0);
+  assert.equal(banks.worth(588, 640, 3e6, 20).saving, 0, "below the lowest rate step we claim no saving");
+  assert.ok(banks.worth(588, 700, 3e6, 20).belowLowest);
   assert.deepEqual(w.extra.map((s) => s.amount), w.extra.map((s) => s.amount).sort((a, b) => a - b));
+});
+
+test("the cheapest bank at any score is really the cheapest, and rates never rise with the score", () => {
+  let last = Infinity;
+  for (let score = 550; score <= 900; score++) {
+    const rates = banks.BANKS.map((b) => banks.rateAt(b, score)).filter((r) => r !== null);
+    const found = banks.cheapest(score);
+    assert.equal(found?.rate ?? null, rates.length ? Math.min(...rates) : null);
+    assert.equal(banks.slabFor(score)?.rate ?? null, found?.rate ?? null, `step at ${score}`);
+    if (found) assert.ok(found.rate <= last);
+    last = found?.rate ?? last;
+    const next = banks.nextSlab(score);
+    if (next) assert.ok(next.min > score && next.rate < (found?.rate ?? Infinity) && banks.cheapest(next.min - 1)?.rate === found?.rate, `next step from ${score}`);
+    else assert.equal(found.rate, banks.SLABS[0].rate);
+  }
+  for (const b of banks.BANKS) {
+    assert.match(b.url, /^https:\/\//);
+    b.bands.slice(1).forEach(([min, rate], i) => assert.ok(min < b.bands[i][0] && rate > b.bands[i][1], b.name));
+  }
+  const rows = banks.compare(648, 3e6, 20);
+  assert.equal(rows.length, banks.BANKS.length);
+  assert.deepEqual(rows.map((r) => r.rate === null), [...rows.map((r) => r.rate === null)].sort((a, b) => a - b), "banks with no rate come last");
+});
+
+test("best month to apply matches a check of every month by hand", () => {
+  const runs = [[640, 690, 720, 755, 755], [640, 660, 705, 720, 760], [640, 700, 751, 751, 751]];
+  for (const wait of [0, 20000, 500000]) {
+    const found = banks.whenToApply(runs, 3e6, 20, wait);
+    const costs = [0, 1, 2, 3, 4].map((m) => runs.reduce((s, r) => s + banks.interest(3e6, banks.cheapest(r[m]).rate, 20), 0) / 3 + wait * m);
+    found.months.forEach((m, i) => assert.ok(Math.abs(m.cost - costs[i]) < 1e-3));
+    assert.ok(found.best.cost <= Math.min(...costs) + 0.0025 * 3e6);
+    assert.ok(costs.slice(0, found.best.month).every((c) => c > Math.min(...costs) + 0.0025 * 3e6), "no earlier month is as good");
+  }
+  assert.equal(banks.whenToApply(runs, 3e6, 20, 500000).best.month, 0, "when waiting is dear, apply now");
+  const early = banks.whenToApply([[500, 560, 640], [500, 520, 610]], 3e6, 20, 0);
+  assert.deepEqual([early.months[0].cost, early.best.month], [null, 2], "months with no published rate cannot win");
+  assert.equal(banks.whenToApply([[500, 510]], 3e6, 20, 0).best, null);
 });
 
 test("edit distance", () => {
