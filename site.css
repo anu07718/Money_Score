@@ -1,0 +1,63 @@
+/* The homepage and the sign-in pages. Colours, type and buttons come from styles.css. */
+.wide { container-type: inline-size; }
+body.site::before { inset: 0 0 auto 0; }
+body.login::before { display: none; }
+.site .quiet { border-color: var(--hero-edge); background: none; }
+.site .quiet:hover { background: var(--hero-deep); }
+.signed-in .out, html:not(.signed-in) .in { display: none; }
+
+.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.top .brand { padding: 0; }
+.top-links, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pitch { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px clamp(28px, 5cqi, 80px); align-items: end; margin-top: clamp(40px, 6cqi, 84px); }
+.pitch h1 { font-size: clamp(42px, 7.2cqi, 92px); }
+.pitch p, .finish p { font-size: 20px; }
+.actions { margin-top: 22px; }
+.actions .solid, .actions .quiet { min-height: 52px; padding-inline: 24px; font-size: 18px; }
+.road-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; margin-top: clamp(44px, 6cqi, 80px); }
+.road-head h2 { font-size: clamp(22px, 2.3cqi, 29px); }
+.hero .segments { border-color: var(--hero-edge); }
+.hero .segments button:hover:not([aria-pressed="true"]) { background: var(--hero-deep); }
+#road { --behind: var(--hero); min-height: 260px; }
+#road text { font-size: 15px; fill: var(--hero-soft); }
+#road .strong { fill: var(--ink); }
+#road .ref { stroke: var(--hero-soft); }
+
+#sample-days { list-style: none; padding: 0; }
+#sample-days li { display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 16px; padding: 16px 0; border-top: 1px solid var(--rule); }
+#sample-days li:last-child { border-bottom: 1px solid var(--rule); }
+#sample-days b { font-size: 20px; line-height: 1.35; }
+#sample-days p { color: var(--soft); }
+.site .band > .columns { margin-top: 0; }
+#odds-switch { display: inline-flex; margin-top: 22px; }
+#odds-line { min-height: 4.5em; }
+#odds-chart { min-height: 280px; margin-top: 0; }
+.finish p { margin-top: 12px; max-width: 60ch; }
+footer.band { padding-block: 28px; }
+footer p { font-size: 15px; color: var(--soft); }
+
+@container (max-width: 860px) {
+  .pitch { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 520px) {
+  .actions .solid, .actions .quiet { width: 100%; }
+  #odds-switch { display: flex; }
+}
+
+/* Sign in and sign up */
+.login { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: 1fr; min-height: 100dvh; }
+.login > header { display: flex; flex-direction: column; gap: 28px; padding: clamp(24px, 4vw, 56px); background: var(--hero); }
+.login .brand { padding: 0; }
+.login > header h1 { margin-top: auto; font-size: clamp(38px, 5vw, 68px); }
+.milestones { width: min(100%, 460px); margin-bottom: auto; }
+.login main { display: grid; align-content: center; justify-items: center; gap: 18px; padding: 32px 16px; }
+#login-note { max-width: 40ch; text-align: center; }
+#clerk { width: 100%; display: grid; justify-items: center; }
+.login-foot { color: var(--soft); }
+.login-foot a { color: var(--link); font-weight: 700; }
+@media (max-width: 860px) {
+  .login { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .login > header { padding: 14px 20px; }
+  .login > header h1, .milestones { display: none; }
+  .login main { align-content: start; }
+}

@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en" class="locked">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My plan | Money Score</title>
+  <meta name="description" content="Turn-by-turn directions to a better credit score: which rupee goes to which card, by which date.">
+  <meta name="theme-color" content="#ffd9e5">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/logo.png">
+  <script src="src/theme.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="gate">
+    <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M7 57V30a25 25 0 0 1 50 0v27a4 4 0 0 1-4 4H11a4 4 0 0 1-4-4z" fill="#c92a62"/><path class="draw" pathLength="1" d="M18 50V35L30 46 46 25V50" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <p id="gate-text" role="status">Opening your plan…</p>
+    <div id="gate-actions" class="buttons" hidden><button type="button" id="gate-retry" class="solid">Try again</button><a class="quiet" href="app.html?demo">See the sample plan</a></div>
+  </div>
+  <a class="skip" href="#month">Skip to this month’s directions</a>
+  <div class="topbar">
+    <button type="button" id="menu" class="icon" aria-label="Open menu" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <a class="brand" href="./" aria-label="Money Score homepage"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M7 57V30a25 25 0 0 1 50 0v27a4 4 0 0 1-4 4H11a4 4 0 0 1-4-4z" fill="#c92a62"/><path class="draw" pathLength="1" d="M18 50V35L30 46 46 25V50" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Money Score</a>
+    <button type="button" class="solid" data-open="numbers">My numbers</button>
+  </div>
+  <div id="shade" hidden></div>
+  <div class="side" id="side">
+    <div class="side-top">
+      <a class="brand" href="./" aria-label="Money Score homepage"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M7 57V30a25 25 0 0 1 50 0v27a4 4 0 0 1-4 4H11a4 4 0 0 1-4-4z" fill="#c92a62"/><path class="draw" pathLength="1" d="M18 50V35L30 46 46 25V50" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Money Score</a>
+      <button type="button" id="shut" class="icon" aria-label="Close menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <nav aria-label="Sections">
+      <i id="pill" aria-hidden="true"></i>
+      <a href="#route"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h8a4 4 0 0 0 0-8h-2a4 4 0 0 1 0-8h7"/><path d="m15.5 1.5 2.5 2.5-2.5 2.5"/></svg>Route</a>
+      <a href="#month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 1.5 1.5L8 5M4 13l1.5 1.5L8 12M12 6.5h8M12 13.5h8M4 20h4M12 20h8"/></svg>Directions</a>
+      <a href="#points"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20V9"/></svg>Points</a>
+      <a href="#odds"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h.01M15 9h.01M9 15h.01M15 15h.01M12 12h.01"/></svg>Odds</a>
+      <a href="#worth"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 11 8-7 8 7v9h-5v-6H9v6H4z"/></svg>Savings</a>
+      <a href="#report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM9 12h6M9 16h4"/></svg>Report check</a>
+      <a href="#how"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></svg>Method</a>
+    </nav>
+    <div class="side-foot">
+      <p id="demo-note" hidden>You are looking at a sample. <a href="sign-up.html">Create an account</a> to keep your own plan.</p>
+      <label class="who">Showing<select id="person"></select></label>
+      <button type="button" id="edit" class="solid" data-open="numbers">My numbers</button>
+      <div class="me">
+        <button type="button" id="account" data-open="settings"><span class="avatar"></span><span><b id="account-name"></b><small>Account settings</small></span></button>
+        <button type="button" id="theme" class="icon"></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="page">
+  <header class="band hero" id="route">
+    <div class="lead">
+      <div>
+        <h1 id="headline" aria-live="polite"></h1>
+        <p id="subline"></p>
+      </div>
+      <button type="button" id="plastic" aria-label="Your card. Select to flip it.">
+        <span class="spin">
+          <span class="face front">
+            <span class="row-top"><b><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M7 57V30a25 25 0 0 1 50 0v27a4 4 0 0 1-4 4H11a4 4 0 0 1-4-4z" fill="#fff"/><path d="M18 50V35L30 46 46 25V50" fill="none" stroke="var(--face-2)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Money Score</b><i class="chip"></i></span>
+            <span class="digits" id="card-digits"></span>
+            <span class="row-end"><span><small>Name</small><span id="card-name"></span></span><span><small>Arrives</small><span id="card-date"></span></span></span>
+          </span>
+          <span class="face back">
+            <span class="stripe"></span>
+            <span class="note"><small id="card-when"></small><span id="card-next"></span></span>
+          </span>
+        </span>
+      </button>
+      <div class="goal">
+        <div id="dial"></div>
+        <label for="target">Target score <output id="target-out" for="target"></output></label>
+        <input type="range" id="target" min="600" max="850" step="5">
+      </div>
+    </div>
+
+    <div class="choices">
+      <div id="routes" class="routes" role="group" aria-label="Choose a route"></div>
+      <div class="links">
+        <a id="odds-link" href="#odds"></a>
+        <a id="worth-link" href="#worth"></a>
+        <button type="button" id="play" class="quiet">Play the journey</button>
+        <button type="button" id="pdf" class="solid">Download PDF</button>
+      </div>
+    </div>
+    <figure>
+      <div id="chart"></div>
+      <figcaption id="chart-note"></figcaption>
+    </figure>
+
+    <div class="events">
+      <p id="events-label">What if something changes?</p>
+      <div id="events" role="group" aria-labelledby="events-label"></div>
+    </div>
+  </header>
+
+  <main>
+    <section class="band" id="month" aria-labelledby="month-title">
+      <div class="head">
+        <div>
+          <h2 id="month-title"></h2>
+          <p id="month-sub"></p>
+        </div>
+        <div class="stepper">
+          <button type="button" id="prev" aria-label="Previous month">‹</button>
+          <button type="button" id="next" aria-label="Next month">›</button>
+          <button type="button" id="calendar" class="solid" data-open="calendar">Add to calendar</button>
+        </div>
+      </div>
+      <p id="alert" role="status"></p>
+      <div class="columns">
+        <div>
+          <div class="progress"><span id="progress-text" aria-live="polite"></span><div><i id="progress-bar"></i></div></div>
+          <ol id="directions"></ol>
+        </div>
+        <aside>
+          <h3>What the bureau will see</h3>
+          <div id="cards"></div>
+        </aside>
+      </div>
+      <div class="grid-2">
+        <div id="rupee-block">
+          <h3>What each extra rupee buys this month</h3>
+          <p class="sub" id="rupee-text"></p>
+          <div id="rupee" class="chart"></div>
+        </div>
+        <div>
+          <h3>Where this month’s money goes</h3>
+          <div id="flow" class="chart"></div>
+        </div>
+        <div>
+          <h3>Your month at a glance</h3>
+          <div id="days" class="chart"></div>
+          <p id="day-note" aria-live="polite"></p>
+        </div>
+        <div>
+          <h3>Money in the bank, day by day</h3>
+          <div id="cash" class="chart"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band tint" id="points" aria-labelledby="points-title">
+      <h2 id="points-title">Where the points come from</h2>
+      <p class="intro">Actions overlap, so adding them up one by one is misleading. This split averages each action over every order it could happen in, a fair share known as a Shapley value.</p>
+      <div class="columns even">
+        <div id="waterfall" class="chart"></div>
+        <div>
+          <h3>Share of points earned, by factor</h3>
+          <div id="strengths" class="chart"></div>
+        </div>
+      </div>
+      <div class="chart-block" id="debt-block">
+        <h3>Card debt at the end of each month</h3>
+        <div id="debt" class="chart"></div>
+      </div>
+    </section>
+
+    <section class="band" id="odds" aria-labelledby="odds-title">
+      <div class="head">
+        <div>
+          <h2 id="odds-title" aria-live="polite"></h2>
+          <p id="odds-text"></p>
+        </div>
+        <div id="life" class="segments" role="group" aria-label="How bumpy is a usual month?">
+          <button type="button" data-life="calm">Calm life</button>
+          <button type="button" data-life="normal">Normal life</button>
+          <button type="button" data-life="bumpy">Bumpy life</button>
+        </div>
+      </div>
+      <div class="columns even">
+        <div>
+          <h3>Where your score could be</h3>
+          <div id="fan" class="chart"></div>
+        </div>
+        <div>
+          <h3>Chance of having arrived, by month</h3>
+          <div id="chance" class="chart"></div>
+        </div>
+      </div>
+      <div class="chart-block" id="impact-block">
+        <h3>What would hurt most?</h3>
+        <p class="sub" id="impact-text"></p>
+        <div id="impact" class="chart"></div>
+      </div>
+      <div class="chart-block">
+        <h3>What if you keep some money aside?</h3>
+        <ul id="cushions"></ul>
+      </div>
+      <p class="fine" id="odds-note"></p>
+    </section>
+
+    <section class="band tint" id="worth" aria-labelledby="worth-title">
+      <div class="columns even">
+        <div>
+          <h2 id="worth-title"></h2>
+          <p id="worth-text" class="big"></p>
+          <div class="loan">
+            <label for="loan-amount">Home loan (₹)<input type="number" id="loan-amount" min="100000" max="100000000" step="100000" inputmode="numeric"></label>
+            <label for="loan-years">Years<input type="number" id="loan-years" min="1" max="30" step="1" inputmode="numeric"></label>
+          </div>
+        </div>
+        <div>
+          <h3>Extra interest compared with a score of 800</h3>
+          <div id="slabs"></div>
+          <p class="fine">SBI home loan, salaried, lowest rate in each slab, <a href="https://ambak.com/home-loans/sbi-home-loans/interestrate" rel="noopener">as listed by Ambak in November 2026</a>. Rates change often, so check with the bank.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="report" aria-labelledby="report-title">
+      <div class="head">
+        <div>
+          <h2 id="report-title"></h2>
+          <p>Add the loans and cards listed on your credit report. Money Score looks for duplicates, wrong balances and loans that aren’t yours, then writes the complaint.</p>
+        </div>
+        <button type="button" id="edit-report" class="quiet" data-open="report"></button>
+      </div>
+      <div class="columns even">
+        <ul id="issues"></ul>
+        <div id="letter-box">
+          <div class="letter-head">
+            <h3>Your complaint, ready to send</h3>
+            <button type="button" id="copy" class="solid">Copy</button>
+          </div>
+          <pre id="letter" tabindex="0"></pre>
+          <p id="deadline"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band tint" id="how">
+      <h2>How the route is found</h2>
+      <div class="four">
+        <div>
+          <h3>Safe to spend</h3>
+          <p>It looks 60 days ahead and works out how much can leave your account each day without missing a later EMI or minimum due. This is a suffix minimum over your cash balance.</p>
+        </div>
+        <div>
+          <h3>Which rupee goes where</h3>
+          <p>Utilisation is scored in bands, so ₹4,000 can be worth a lot on one card and nothing on another. A knapsack with deadlines finds the best split before each card’s statement date.</p>
+        </div>
+        <div>
+          <h3>Which months, which moves</h3>
+          <p>Every month branches into choices. The search keeps each path that no other path beats on score, money and debt, then offers the fastest and the cheapest.</p>
+        </div>
+        <div>
+          <h3>How sure the date is</h3>
+          <p><a href="https://arxiv.org/abs/2203.06768" rel="noopener">Research on loan advice</a> shows a trade-off: the easiest plan is rarely the one that survives being followed imperfectly. So yours is lived through 300 times with late salaries and surprise costs, replanning each month.</p>
+        </div>
+      </div>
+      <details>
+        <summary>Month-by-month table</summary>
+        <div class="scroll"><table id="table"></table></div>
+      </details>
+      <p class="fine">Scores here are estimates. Bureaus such as CIBIL do not publish their formulas, so Money Score starts from your real score and predicts the change using commonly reported weights: payment history 30%, credit use 25%, type and age of credit 25%, other 20%. It assumes only half of any improvement shows up each month. Your numbers stay in this browser. This is not financial advice.</p>
+    </section>
+  </main>
+
+  </div>
+
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="form" method="dialog">
+      <div class="dialog-head"><h2 id="editor-title"></h2><button type="button" class="close" aria-label="Close">×</button></div>
+      <div id="steps" role="group" aria-label="Steps"></div>
+      <div id="fields"></div>
+      <div class="dialog-foot">
+        <button type="button" id="back" class="quiet">Back</button>
+        <button type="button" id="forward" class="quiet">Next</button>
+        <button type="submit" id="submit" class="solid"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="planner" class="fit" aria-labelledby="planner-title">
+    <div class="dialog-head"><h2 id="planner-title">Add your plan to a calendar</h2><button type="button" class="close" aria-label="Close">×</button></div>
+    <div class="dialog-body">
+      <p class="hint">You get one small file with your payments inside. Open it with the calendar you already use, and each payment becomes a reminder on its date.</p>
+      <div class="pickers">
+        <div id="span" class="segments" role="group" aria-label="Which reminders">
+          <button type="button" data-span="month"></button>
+          <button type="button" data-span="plan"></button>
+        </div>
+        <label class="inline">Remind me at <select class="hours"><option value="6">6 am</option><option value="7">7 am</option><option value="8">8 am</option><option value="9">9 am</option><option value="10">10 am</option><option value="11">11 am</option><option value="12">12 pm</option><option value="13">1 pm</option><option value="14">2 pm</option><option value="15">3 pm</option><option value="16">4 pm</option><option value="17">5 pm</option><option value="18">6 pm</option><option value="19">7 pm</option><option value="20">8 pm</option><option value="21">9 pm</option><option value="22">10 pm</option></select></label>
+      </div>
+      <ol id="preview"></ol>
+      <h3>Then open the file</h3>
+      <div class="apps">
+        <div><b>Google Calendar</b><p>On a computer, go to Settings, then Import &amp; export. Choose the file and select Import. The reminders then show on your phone too.</p></div>
+        <div><b>iPhone, iPad or Mac</b><p>Open the file, then choose to add all the events.</p></div>
+        <div><b>Outlook</b><p>On the web, choose Add calendar, then Upload from file. On a computer, open the file.</p></div>
+      </div>
+      <p class="hint">If your plan changes later, the old reminders stay where they are. Import into a separate calendar, so you can delete them all at once.</p>
+    </div>
+    <div class="dialog-foot"><button type="button" id="ics" class="solid">Download calendar file</button></div>
+  </dialog>
+
+  <dialog id="settings" class="fit" aria-labelledby="settings-title">
+    <div class="dialog-head"><h2 id="settings-title">Account settings</h2><button type="button" class="close" aria-label="Close">×</button></div>
+    <div class="dialog-body">
+      <section>
+        <h3>Profile</h3>
+        <div class="profile"><span class="avatar big"></span><label>Your name<input id="my-name" maxlength="24" autocomplete="given-name" placeholder="Add your name"></label></div>
+        <p class="hint">Shown on your card and PDF when the page is showing your own numbers.</p>
+      </section>
+      <section>
+        <h3>Sign-in</h3>
+        <p class="hint" id="sign-in-note"></p>
+        <div class="buttons member"><button type="button" id="manage" class="quiet">Email, password and devices</button><button type="button" id="sign-out" class="quiet">Sign out</button></div>
+        <div class="buttons guest"><a class="solid" href="sign-up.html">Create an account</a><a class="quiet" href="sign-in.html">Sign in</a></div>
+      </section>
+      <section>
+        <h3 id="swatch-label">Card colour</h3>
+        <div id="swatches" role="group" aria-labelledby="swatch-label"></div>
+      </section>
+      <section class="split">
+        <div>
+          <h3 id="theme-label">Theme</h3>
+          <div id="themes" class="segments" role="group" aria-labelledby="theme-label">
+            <button type="button" data-theme-choice="light">Light</button><button type="button" data-theme-choice="dark">Dark</button><button type="button" data-theme-choice="auto">Match device</button>
+          </div>
+        </div>
+        <div>
+          <h3>Calendar reminders</h3>
+          <label class="inline">Remind me at <select class="hours"><option value="6">6 am</option><option value="7">7 am</option><option value="8">8 am</option><option value="9">9 am</option><option value="10">10 am</option><option value="11">11 am</option><option value="12">12 pm</option><option value="13">1 pm</option><option value="14">2 pm</option><option value="15">3 pm</option><option value="16">4 pm</option><option value="17">5 pm</option><option value="18">6 pm</option><option value="19">7 pm</option><option value="20">8 pm</option><option value="21">9 pm</option><option value="22">10 pm</option></select></label>
+        </div>
+      </section>
+      <section>
+        <h3>Your data</h3>
+        <p class="hint" id="data-note"></p>
+        <div class="buttons">
+          <button type="button" id="save-backup" class="quiet">Download a backup</button>
+          <button type="button" id="load-backup" class="quiet">Restore a backup</button>
+          <button type="button" id="wipe" class="quiet">Delete my data</button>
+          <input type="file" id="backup-file" accept=".json,application/json" hidden>
+        </div>
+        <div id="wipe-check" hidden>
+          <p>This deletes your numbers, settings and ticked payments from this browser. It cannot be undone.</p>
+          <div class="buttons"><button type="button" id="wipe-yes" class="solid">Delete everything</button><button type="button" id="wipe-no" class="quiet">Keep my data</button></div>
+        </div>
+      </section>
+      <p class="hint">Your numbers never leave this browser, so signing in on another device does not bring them along. Use a backup to move them.</p>
+    </div>
+  </dialog>
+  <p id="toast" role="status" popover="manual"></p>
+
+  <script src="src/score.js"></script>
+  <script src="src/month.js"></script>
+  <script src="src/route.js"></script>
+  <script src="src/money.js"></script>
+  <script src="src/report.js"></script>
+  <script src="src/calendar.js"></script>
+  <script src="src/directions.js"></script>
+  <script src="src/insight.js"></script>
+  <script src="src/charts.js"></script>
+  <script src="src/pdf.js"></script>
+  <script src="src/profiles.js"></script>
+  <script src="src/account.js"></script>
+  <script src="src/app.js"></script>
+  <script src="src/auth.js"></script>
+  <script src="src/gate.js"></script>
+</body>
+</html>

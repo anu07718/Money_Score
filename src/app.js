@@ -1,11 +1,12 @@
 /* The page: state, drawing and the editor. All maths lives in the other files. */
-(function () {
-  const { route: R, month: M, score: S, money: W, report: C, calendar: K, insight: I, charts: G, pdf: P, account: A, samples } = globalThis.MoneyScore;
+globalThis.MoneyScore.start = function (visitor) {
+  const { route: R, month: M, score: S, money: W, report: C, calendar: K, directions: D, insight: I, charts: G, pdf: P, account: A, samples } = globalThis.MoneyScore;
   const $ = (id) => document.getElementById(id);
-  const STORE = "money-score-profile";
-  const DONE = "money-score-done";
+  // Each account keeps its own numbers. A visitor trying the sample has no id.
+  const STORE = A.keyFor("profile", visitor.id);
+  const DONE = A.keyFor("done", visitor.id);
   const THEME = "money-score-theme";
-  const SETTINGS = "money-score-settings";
+  const SETTINGS = A.keyFor("settings", visitor.id);
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
   const esc = (x) => String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -49,10 +50,6 @@
       box.textContent = "";
     }, 4500);
   };
-  const ordinal = (n) => {
-    const teen = n % 100 >= 11 && n % 100 <= 13;
-    return n + (teen ? "th" : { 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th");
-  };
 
   const EVENT_LABELS = {
     miss: "I miss an EMI",
@@ -63,7 +60,7 @@
   };
 
   const state = { person: "anushka", input: null, events: new Set(), pick: 0, month: 1, done: new Set(A.cleanDone(load(DONE))), loan: { amount: 3000000, years: 20 } };
-  let settings = A.cleanSettings(load(SETTINGS));
+  let settings = A.cleanSettings(load(SETTINGS) || { name: visitor.name });
   let view = null; // everything computed from state
 
   /* ---------- compute ---------- */
@@ -184,9 +181,7 @@
       const attrs = m ? `class="stone" data-month="${m}" tabindex="0" role="button" aria-pressed="${chosen}" aria-label="${label}"` : `role="img" aria-label="${label}"`;
       if (!full) return `<g ${attrs} ${at}><g ${pop(m)}><circle r="14" fill="transparent"/><circle class="ring" r="6" fill="var(--panel)" stroke="var(--s1)" stroke-width="2"/></g></g>`;
       return `<g ${attrs} ${at}><g ${pop(m)}>
-        <path class="ring" d="M-21,24V-8a21,19 0 0 1 42,0V24z" fill="var(--panel)" stroke="var(--s1)" stroke-width="3"/>
-        <path d="M-19.5,-3V-8a19.5,17.5 0 0 1 39,0V-3z" fill="var(--cap)"/>
-        <text y="15" text-anchor="middle" font-size="16" font-weight="800" fill="var(--ink)">${Math.round(s)}</text></g></g>`;
+        ${G.stone(s)}</g></g>`;
     };
     const ticks = [];
     const tickEvery = Math.ceil((small ? 34 : 62) / (x(1) - x(0)));
@@ -238,69 +233,8 @@
 
   /* ---------- one month ---------- */
 
-  function describe(x, before, step) {
-    const accounts = [...step.profile.cards, ...step.profile.loans];
-    const account = accounts.find((a) => a.id === x.id) || {};
-    const name = account.name || "";
-    const amount = rs(x.amount);
-    switch (x.type) {
-      case "emi":
-        return { bill: true, title: `${amount} EMI, ${name}`, why: "Pay on time, every time. Nothing protects a score more." };
-      case "min":
-        return { bill: true, title: `${amount} minimum due, ${name}`, why: "Keeps the account on time." };
-      case "overdue":
-        return { title: `Clear the ${amount} overdue on ${name}`, why: "This comes before any extra card payment. An overdue account pulls the score down until it is cleared." };
-      case "deposit":
-        return { title: `Open a ${amount} fixed deposit and get a card against it`, why: "Banks give these cards without needing a credit history. The money stays yours. Use a little, pay in full." };
-      default: {
-        const statement = M.offsetOf(account.statementDay, before.startDay);
-        const inTime = x.day <= statement;
-        const was = step.plan.withoutExtra[x.id] / account.limit;
-        const now = step.plan.reported[x.id] / account.limit;
-        return {
-          title: `Pay ${amount} extra to ${name}`,
-          why: inTime
-            ? `Its statement is on the ${ordinal(account.statementDay)}. The bureau will see ${pct(now)} of the limit used, not ${pct(was)}.`
-            : `The cash is free from today. It cuts the ${account.apr}% interest and shows on next month’s statement.`,
-        };
-      }
-    }
-  }
-
-  function describeMove(step) {
-    if (step.move === "dispute")
-      return { title: "Dispute the late payment that isn’t yours", why: "Raise it on the bureau’s website. They have 30 days to resolve it." };
-    if (step.move === "limit") {
-      const before = step.parent.profile.cards.find((c) => c.id === step.moveTarget);
-      const after = step.profile.cards.find((c) => c.id === step.moveTarget);
-      return {
-        title: `Ask for a higher limit on ${after.name}`,
-        why: `From ${rs(before.limit)} to about ${rs(after.limit)}. The same balance then counts as less use. This assumes the bank agrees without a hard check.`,
-      };
-    }
-    return null; // the deposit payment already explains the secured card
-  }
-
-  /** Everything to do in one month, in date order, as plain text. */
-  function actions(step) {
-    const before = step.parent.profile;
-    const nameOf = (id) => [...before.cards, ...before.loans].find((a) => a.id === id)?.name || "";
-    const move = describeMove(step);
-    return [
-      ...(move ? [{ day: 0, type: step.move, id: step.moveTarget || "", amount: 0, ...move }] : []),
-      ...step.plan.payments.map((x) => ({ ...x, ...describe(x, before, step) })),
-      ...step.plan.missed.map((b) => ({
-        ...b, missed: true, title: `${rs(b.amount)} for ${nameOf(b.id)} cannot be covered`,
-        why: "Call the lender before this date and ask to move it. A new date agreed in advance is far better than a missed payment.",
-      })),
-    ]
-      .sort((a, b) => a.day - b.day)
-      .map((a) => ({
-        ...a,
-        date: K.dateOf(view.begins, before.startDay, step.month, a.day),
-        key: [state.person, step.month, a.type, a.id, Math.round(a.amount), a.day].join(":"),
-      }));
-  }
+  /** The month's directions, each with a key that remembers whether it was ticked. */
+  const actions = (step) => D.actions(step, view.begins).map((a) => ({ ...a, key: [state.person, step.month, a.type, a.id, Math.round(a.amount), a.day].join(":") }));
 
   function renderProgress(rows) {
     const list = rows.filter((r) => !r.missed);
@@ -1132,6 +1066,10 @@
     const letters = A.initials(settings.name);
     document.querySelectorAll(".avatar").forEach((a) => (a.innerHTML = letters ? esc(letters) : PERSON));
     $("account-name").textContent = settings.name || "You";
+    $("demo-note").hidden = Boolean(visitor.id);
+    document.querySelectorAll(".member").forEach((x) => (x.hidden = !visitor.id));
+    document.querySelectorAll(".guest").forEach((x) => (x.hidden = Boolean(visitor.id)));
+    $("sign-in-note").textContent = visitor.id ? `Signed in${visitor.email ? ` as ${visitor.email}` : ""}. Clerk keeps your sign-in details, and nothing about your money.` : "You are looking around without an account. If you create one here, any numbers you have entered move into it.";
     $("plastic").dataset.card = settings.card;
     document.querySelectorAll(".hours").forEach((s) => (s.value = settings.remindAt));
     $("swatches").innerHTML = A.CARD_COLOURS.map((c) => `<button type="button" data-card="${c}" aria-pressed="${c === settings.card}"><i></i>${COLOURS[c]}</button>`).join("");
@@ -1168,6 +1106,12 @@
     showSettings();
   };
   document.querySelectorAll(".hours").forEach((s) => (s.onchange = () => change({ remindAt: Number(s.value) })));
+
+  $("manage").onclick = () => {
+    $("settings").close(); // Clerk's window would open behind ours
+    visitor.clerk.openUserProfile();
+  };
+  $("sign-out").onclick = () => visitor.clerk.signOut();
 
   $("save-backup").onclick = () => {
     download(A.backup({ profile: saved(), settings, done: [...state.done] }), "application/json", "money-score-backup.json");
@@ -1207,7 +1151,7 @@
     } catch {
       // Nothing was stored.
     }
-    settings = A.cleanSettings(null);
+    settings = A.cleanSettings({ name: visitor.name });
     state.done.clear();
     setTheme("auto");
     showSettings();
@@ -1320,7 +1264,7 @@
   const own = saved();
   choose(own ? "mine" : "anushka", own || samples.anushka);
   // Highlight the section being read.
-  const links = [...document.querySelectorAll("nav a")];
+  const links = [...document.querySelectorAll(".side nav a")];
   function markSection(hash) {
     links.forEach((a) => a.toggleAttribute("aria-current", a.hash === hash));
     const link = links.find((a) => a.hash === hash);
@@ -1344,4 +1288,4 @@
     showOdds(true);
   });
   resize.observe($("chart"));
-})();
+};

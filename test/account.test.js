@@ -110,3 +110,33 @@ test("the PDF is made for every sample, in good and bad months", async () => {
 test("text the PDF font cannot draw is replaced, rupee signs are kept", () => {
   assert.equal(pdf.plain("₹500 → “Zoë” – अ"), "₹500 to “Zoë” – ?");
 });
+
+/** Just enough of localStorage. */
+const shelf = (items) => {
+  const map = new Map(Object.entries(items));
+  return { map, getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, v), removeItem: (k) => map.delete(k) };
+};
+
+test("numbers entered before signing in move to the first account, and only once", () => {
+  const store = shelf({ "money-score-profile": "mine", "money-score-settings": "rose", "money-score-theme": "dark" });
+  A.adopt(store, "user_1");
+  A.adopt(store, "user_2");
+  assert.deepEqual(Object.fromEntries(store.map), { "money-score-theme": "dark", "money-score-profile:user_1": "mine", "money-score-settings:user_1": "rose" });
+});
+
+test("signing in never overwrites what an account already has", () => {
+  const before = { "money-score-profile": "guest", "money-score-profile:user_1": "saved" };
+  const store = shelf(before);
+  A.adopt(store, "user_1");
+  assert.deepEqual(Object.fromEntries(store.map), before);
+});
+
+test("the security policy allows the sign-in service the code uses, and no secret key is in the code", () => {
+  const fs = require("node:fs");
+  const read = (f) => fs.readFileSync(`${__dirname}/../${f}`, "utf8");
+  require("../src/auth.js");
+  const { host } = globalThis.MoneyScore.auth;
+  const policy = JSON.parse(read("vercel.json")).headers[0].headers.find((h) => h.key === "Content-Security-Policy").value;
+  for (const rule of ["script-src", "connect-src"]) assert.ok(policy.split("; ").find((r) => r.startsWith(rule)).split(" ").includes(`https://${host}`), rule);
+  for (const f of fs.readdirSync(`${__dirname}/../src`)) assert.doesNotMatch(read(`src/${f}`), /sk_(test|live)_/, f);
+});

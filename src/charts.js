@@ -251,5 +251,35 @@
     }).join("");
   }
 
-  MS.charts = { flow, rupee, impact, cash, debt, fan, odds, waterfall, strengths, ticks };
+  /** A kilometre stone with a score on it, centred on 0,0. */
+  const stone = (score) => `<path class="ring" d="M-21,24V-8a21,19 0 0 1 42,0V24z" fill="var(--panel)" stroke="var(--s1)" stroke-width="3"/>
+    <path d="M-19.5,-3V-8a19.5,17.5 0 0 1 39,0V-3z" fill="var(--cap)"/>
+    <text y="15" text-anchor="middle" style="font-size:16px;font-weight:800;fill:var(--ink)">${Math.round(score)}</text>`;
+
+  /** The road on the homepage: one stone a month. `before` is the road that was planned earlier. */
+  function road(box, { scores, before, labels, target }) {
+    const width = usable(box);
+    if (!width) return;
+    const small = width < 620;
+    const size = small ? 0.8 : 1.15;
+    const height = small ? 260 : 340;
+    const pad = { l: 26, r: 30, t: 44, b: 36 };
+    const last = labels.length - 1;
+    const all = [...scores, ...(before || []), target];
+    const [lo, hi] = [Math.min(...all) - 16, Math.max(...all) + 6];
+    const x = (m) => pad.l + (m / last) * (width - pad.l - pad.r);
+    const y = (s) => height - pad.b - ((s - lo) / (hi - lo)) * (height - pad.t - pad.b);
+    const path = (list) => line(list.map((s, m) => [x(m), y(s)]));
+    const every = Math.ceil((44 * size) / (x(1) - x(0)));
+    const end = scores.length - 1;
+    const full = (m) => m === end || (m % every === 0 && end - m >= every);
+    box.innerHTML = frame(width, height, `Estimated score by month, from ${Math.round(scores[0])} today to ${Math.round(scores[end])} after ${end} months`, `
+      <line class="ref" x1="0" x2="${width}" y1="${y(target)}" y2="${y(target)}"/><text class="strong halo" x="0" y="${y(target) - 10}">Target ${target}</text>
+      ${labels.map((l, m) => (m % Math.ceil(46 / (x(1) - x(0))) === 0 ? `<text x="${x(m)}" y="${height - 6}" text-anchor="middle">${esc(l)}</text>` : "")).join("")}
+      ${before ? `<path d="${path(before)}" fill="none" stroke="var(--usual)" stroke-width="2.5" stroke-dasharray="2 7" stroke-linecap="round"/>` : ""}
+      <path class="draw" pathLength="1" d="${path(scores)}" fill="none" stroke="var(--s1)" stroke-width="6" stroke-linejoin="round"/>
+      ${scores.map((s, m) => `<g transform="translate(${x(m).toFixed(1)},${y(s).toFixed(1)}) scale(${size})"><g class="pop-in" style="animation-delay:${Math.round(150 + (m / end) * 1000)}ms">${full(m) ? stone(s) : '<circle r="6" fill="var(--panel)" stroke="var(--s1)" stroke-width="2"/>'}</g></g>`).join("")}`);
+  }
+
+  MS.charts = { stone, road, flow, rupee, impact, cash, debt, fan, odds, waterfall, strengths, ticks };
 })(globalThis);

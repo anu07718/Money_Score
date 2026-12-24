@@ -115,6 +115,22 @@
 
   const cleanDone = (raw) => (Array.isArray(raw) ? raw.filter((k) => typeof k === "string" && k.length < 200).slice(0, 5000) : []);
 
+  /* ---------- where things are saved ---------- */
+
+  const SAVED = ["profile", "done", "settings"];
+  const keyFor = (name, id) => `money-score-${name}${id ? `:${id}` : ""}`;
+
+  /** Numbers entered before signing in move to the first account that has none of its own. */
+  function adopt(store, id) {
+    if (SAVED.some((name) => store.getItem(keyFor(name, id)) !== null)) return;
+    for (const name of SAVED) {
+      const value = store.getItem(keyFor(name));
+      if (value === null) continue;
+      store.setItem(keyFor(name, id), value);
+      store.removeItem(keyFor(name));
+    }
+  }
+
   const initials = (name) => {
     const words = String(name).match(/[\p{L}\p{N}][^\s]*/gu) || [];
     return words.slice(0, 2).map((w) => [...w][0].toUpperCase()).join("");
@@ -139,5 +155,5 @@
     return { profile, settings: cleanSettings(raw.settings), done: cleanDone(raw.done) };
   }
 
-  MS.account = { LISTS, BASICS, CARD_COLOURS, cleanProfile, cleanSettings, cleanDone, initials, backup, restore };
+  MS.account = { LISTS, BASICS, CARD_COLOURS, cleanProfile, cleanSettings, cleanDone, keyFor, adopt, initials, backup, restore };
 })(globalThis);

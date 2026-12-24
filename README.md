@@ -12,6 +12,8 @@ Tell it where you are (648) and where you want to be (750). It gives you turn-by
 
 ![Playing the five-month journey from 648 to 750, then flipping the card to see the next payment](docs/demo.gif)
 
+**Try it:** open the [live site](https://money-score.vercel.app) and choose **See a sample plan** to look around without an account, or create one to plan with your own numbers.
+
 **Contents:** [Problem](#-the-problem) · [MVP](#-the-mvp-what-works-today) · [USP](#-the-usp-what-makes-it-different) · [Screens](#-see-it) · [Architecture](#-architecture) · [Algorithms](#-the-algorithms) · [Results](#-does-it-beat-the-usual-way) · [Run it](#-run-it) · [Limits](#-limits)
 
 ---
@@ -48,6 +50,7 @@ The smallest product that answers the whole question is a **route**, a **dated t
 | 🔍 | **Report check** | Is my report wrong, and what do I write to the bureau? |
 | 📄 | **Illustrated PDF** | Can I print the plan, with its charts, checklist and letter? |
 | ⏰ | **Calendar reminders** | How do I get each payment into the calendar I already use? |
+| 🔐 | **Accounts** | Can I sign up with email or Google, and keep my plan apart from other people using this browser? |
 | 👤 | **Account settings** | Can I set my name, card colour, theme and reminder time, and back up or delete my data? |
 
 It has light and dark themes, works on phones, and turns animation off for people who ask their device for less motion.
@@ -104,8 +107,12 @@ It has light and dark themes, works on phones, and turns animation off for peopl
 ![Three pages of the PDF: the cover with the route, the odds and debt charts, and the first month in pictures](docs/pdf.png)
 
 <details>
-<summary><b>More: account settings, calendar, report check and phone</b></summary>
+<summary><b>More: homepage and sign-in, account settings, calendar, report check and phone</b></summary>
 <br>
+
+**Homepage and sign-in.** The homepage road is the real planner, so "Misses an EMI" reroutes it live.
+
+![The homepage showing the sample route, and the sign-in page](docs/home.png)
 
 **Account settings and calendar reminders**
 
@@ -125,7 +132,9 @@ It has light and dark themes, works on phones, and turns animation off for peopl
 
 ## 🏗 Architecture
 
-Everything runs in the browser. There is no server, account or database, and the live site's security policy blocks the page's scripts from calling any server.
+The planning runs in the browser. [Clerk](https://clerk.com) handles sign-in, and it is the only service the live site's security policy lets the page contact. Clerk holds the email and password. The money numbers stay in the browser, saved separately for each account.
+
+**The way in:** homepage (`index.html`) → sign up or sign in (`sign-up.html`, `sign-in.html`) → dashboard (`app.html`). `gate.js` opens the dashboard only for a signed-in person, or with sample data at `app.html?demo`. Because the planner and the numbers are both in the browser, this check decides whose saved plan to open. It does not protect data on a shared computer from someone who knows how to read browser storage.
 
 ```mermaid
 flowchart TB
@@ -147,7 +156,7 @@ flowchart TB
   end
   subgraph UI["🎨 SCREEN"]
     direction LR
-    U0["account.js<br/>settings, backup,<br/>input checks"] --> U1["app.js<br/>page and editor"] --> U2["charts.js<br/>animated charts"]
+    U3["gate.js + auth.js<br/>sign-in with Clerk"] --> U0["account.js<br/>settings, backup,<br/>input checks"] --> U1["app.js<br/>page and editor"] --> U2["charts.js<br/>animated charts"]
   end
   subgraph OUT["📤 TAKE AWAY"]
     direction LR
@@ -174,7 +183,7 @@ flowchart TB
   class I1,I2,I3 input
   class C1,C2,C3 core
   class S1,S2,S3 smart
-  class U0,U1,U2 screen
+  class U0,U1,U2,U3 screen
   class O1,O2 out
   style IN fill:#dcebfc,stroke:#257de0,color:#134a8a
   style CORE fill:#ffdfe9,stroke:#c92a62,color:#7a1240
@@ -188,7 +197,7 @@ flowchart TB
 | 🔵 **Input** | What the user types, saved only in their browser |
 | 🔴 **Planning engine** | Turns numbers into a plan. It never touches the page, so Node can test it directly |
 | 🟣 **Insight** | Explains the plan: how likely, why, and what it is worth |
-| 🟡 **Screen** | Draws the results and keeps your settings. It holds no scoring or planning maths |
+| 🟡 **Screen** | Checks who is signed in, draws the results and keeps your settings. It holds no scoring or planning maths |
 | 🟢 **Take away** | The plan as a PDF or as reminders in any calendar app |
 
 ### How a plan is made
@@ -286,11 +295,15 @@ This shows the planner is good **under this score model**. It is not evidence ab
 - The odds are repeatable, never fall over time, and get worse in a bumpier life.
 - A tampered backup file cannot put code or impossible values into the page.
 - The PDF is built for every sample person, with and without a missed EMI.
+- Each account gets its own saved numbers. Numbers typed in before signing in move to the first account that has none.
+- The sign-in address in the code and in the security policy must match.
 - EMI maths is checked against a published bank figure, and the calendar file against the format's line-length and escaping rules.
 
 ## ⚡ Run it
 
-Download the repo and open `index.html`. There is nothing to install, no server and no account.
+Download the repo and open `index.html`, then choose **See a sample plan**. There is nothing to install. Signing in needs a web address, so use the live site or any local server, such as `npx serve`.
+
+To use your own Clerk app, put its publishable key in `src/auth.js` and its address in `vercel.json`.
 
 Run the tests with Node 20 or newer:
 
@@ -308,7 +321,8 @@ npm test
 - The route search keeps at most 24 candidates a month, so it is a beam search: strong, not provably optimal.
 - Home loan rates are SBI's lowest per slab, [as listed by an aggregator in November 2026](https://ambak.com/home-loans/sbi-home-loans/interestrate). They change often and live in one table in `src/money.js`.
 - Accounts for the report check are typed in by hand for now.
-- There is no login. Settings and numbers live in one browser, and a backup file moves them to another.
+- Signing in on another device does not bring your numbers along. They live in one browser, and a backup file moves them.
+- Sign-in runs on a Clerk development app, which allows 100 users. A public launch needs a production app on its own domain.
 - Months are treated as 30 days when planning, and a limit increase is assumed to be approved.
 - The RBI has [moved lenders towards weekly reporting](https://www.business-standard.com/finance/news/rbi-extends-credit-information-reporting-norms-july-1-2026-125120401312_1.html). If your bank reports on other days, enter that day as the statement day.
 - This is a prototype, not financial advice.
@@ -322,8 +336,14 @@ npm test
 ## 📁 Files
 
 ```text
-index.html            page
-styles.css            look
+index.html            homepage
+sign-in.html, sign-up.html
+app.html              dashboard
+styles.css, site.css  look, and what only the homepage and sign-in pages use
+src/home.js           homepage
+src/auth.js           Clerk: key, colours, loading
+src/login.js          sign-in and sign-up forms
+src/gate.js           opens the dashboard for the right person
 src/score.js          score model
 src/month.js          one month: cash flow, knapsack
 src/route.js          many months: route search, rerouting
@@ -331,6 +351,7 @@ src/money.js          what a score is worth on a home loan
 src/report.js         report check and complaint letter
 src/account.js        form fields, settings, backup and input checks
 src/calendar.js       real dates and the calendar file
+src/directions.js     a planned month as dated instructions
 src/insight.js        points per action, odds of arriving
 src/charts.js         charts
 src/pdf.js            PDF of the plan
