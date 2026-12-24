@@ -50,8 +50,8 @@
     return [...out, current].join("\r\n");
   }
 
-  /** events: [{ date, title, note }]. Each is an all-day event with a reminder at 9 am. */
-  function toIcs(events, now) {
+  /** events: [{ date, title, note }]. Each is an all-day event with a reminder at `hour` that morning. */
+  function toIcs(events, now, hour = 9) {
     const made = now.toISOString().replace(/[-:]|\.\d+/g, "");
     const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Money Score//Plan//EN", "CALSCALE:GREGORIAN"];
     events.forEach((e, i) => {
@@ -60,7 +60,7 @@
         "BEGIN:VEVENT", `UID:${made}-${i}@money-score`, `DTSTAMP:${made}`,
         `DTSTART;VALUE=DATE:${stamp(e.date)}`, `DTEND;VALUE=DATE:${stamp(next)}`,
         `SUMMARY:${clean(e.title)}`, `DESCRIPTION:${clean(e.note)}`,
-        "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${clean(e.title)}`, "TRIGGER:PT9H", "END:VALARM", "END:VEVENT",
+        "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${clean(e.title)}`, `TRIGGER:PT${hour}H`, "END:VALARM", "END:VEVENT",
       );
     });
     return [...lines, "END:VCALENDAR"].map(fold).join("\r\n") + "\r\n";

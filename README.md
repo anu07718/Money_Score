@@ -1,4 +1,6 @@
-# 💳 Money Score
+<img src="assets/logo.svg" width="72" alt="Money Score logo: a road milestone with a rising M">
+
+# Money Score
 
 ### Google Maps for your credit score
 
@@ -44,7 +46,9 @@ The smallest product that answers the whole question is a **route**, a **dated t
 | 🌊 | **Money flow and calendar** | Where does this month's money go, and which days matter? |
 | 🏠 | **Savings** | What is a better score worth on a home loan? |
 | 🔍 | **Report check** | Is my report wrong, and what do I write to the bureau? |
-| 📄 | **PDF and calendar file** | Can I take the plan with me? |
+| 📄 | **Illustrated PDF** | Can I print the plan, with its charts, checklist and letter? |
+| ⏰ | **Calendar reminders** | How do I get each payment into the calendar I already use? |
+| 👤 | **Account settings** | Can I set my name, card colour, theme and reminder time, and back up or delete my data? |
 
 It has light and dark themes, works on phones, and turns animation off for people who ask their device for less motion.
 
@@ -95,9 +99,17 @@ It has light and dark themes, works on phones, and turns animation off for peopl
 
 ![Points earned by each action, share of points by factor, and card debt by month](docs/points.png)
 
+**The PDF.** Every chart is drawn as sharp vector shapes, in the browser, with nothing uploaded.
+
+![Three pages of the PDF: the cover with the route, the odds and debt charts, and the first month in pictures](docs/pdf.png)
+
 <details>
-<summary><b>More: report check, phone and PDF</b></summary>
+<summary><b>More: account settings, calendar, report check and phone</b></summary>
 <br>
+
+**Account settings and calendar reminders**
+
+![The account settings window in the light theme and the calendar window in the dark theme](docs/windows.png)
 
 **Report check with the drafted complaint**
 
@@ -106,10 +118,6 @@ It has light and dark themes, works on phones, and turns animation off for peopl
 **On a phone**
 
 ![Three phone screens: route, directions in dark theme, and calendar](docs/phone.png)
-
-**The PDF**
-
-![Three pages of the PDF: summary, checklist and complaint letter](docs/pdf.png)
 
 </details>
 
@@ -139,7 +147,7 @@ flowchart TB
   end
   subgraph UI["🎨 SCREEN"]
     direction LR
-    U1["app.js<br/>page and editor"] --> U2["charts.js<br/>animated charts"]
+    U0["account.js<br/>settings, backup,<br/>input checks"] --> U1["app.js<br/>page and editor"] --> U2["charts.js<br/>animated charts"]
   end
   subgraph OUT["📤 TAKE AWAY"]
     direction LR
@@ -166,7 +174,7 @@ flowchart TB
   class I1,I2,I3 input
   class C1,C2,C3 core
   class S1,S2,S3 smart
-  class U1,U2 screen
+  class U0,U1,U2 screen
   class O1,O2 out
   style IN fill:#dcebfc,stroke:#257de0,color:#134a8a
   style CORE fill:#ffdfe9,stroke:#c92a62,color:#7a1240
@@ -180,7 +188,7 @@ flowchart TB
 | 🔵 **Input** | What the user types, saved only in their browser |
 | 🔴 **Planning engine** | Turns numbers into a plan. It never touches the page, so Node can test it directly |
 | 🟣 **Insight** | Explains the plan: how likely, why, and what it is worth |
-| 🟡 **Screen** | Draws the results. It holds no scoring or planning maths |
+| 🟡 **Screen** | Draws the results and keeps your settings. It holds no scoring or planning maths |
 | 🟢 **Take away** | The plan as a PDF or as reminders in any calendar app |
 
 ### How a plan is made
@@ -276,6 +284,8 @@ This shows the planner is good **under this score model**. It is not evidence ab
 - Points per action always add up to the total gain, and match averaging over every possible order.
 - Money in equals money out in every month's flow chart, and the rupee curve never falls.
 - The odds are repeatable, never fall over time, and get worse in a bumpier life.
+- A tampered backup file cannot put code or impossible values into the page.
+- The PDF is built for every sample person, with and without a missed EMI.
 - EMI maths is checked against a published bank figure, and the calendar file against the format's line-length and escaping rules.
 
 ## ⚡ Run it
@@ -298,6 +308,7 @@ npm test
 - The route search keeps at most 24 candidates a month, so it is a beam search: strong, not provably optimal.
 - Home loan rates are SBI's lowest per slab, [as listed by an aggregator in November 2026](https://ambak.com/home-loans/sbi-home-loans/interestrate). They change often and live in one table in `src/money.js`.
 - Accounts for the report check are typed in by hand for now.
+- There is no login. Settings and numbers live in one browser, and a backup file moves them to another.
 - Months are treated as 30 days when planning, and a limit increase is assumed to be approved.
 - The RBI has [moved lenders towards weekly reporting](https://www.business-standard.com/finance/news/rbi-extends-credit-information-reporting-norms-july-1-2026-125120401312_1.html). If your bank reports on other days, enter that day as the statement day.
 - This is a prototype, not financial advice.
@@ -318,6 +329,7 @@ src/month.js          one month: cash flow, knapsack
 src/route.js          many months: route search, rerouting
 src/money.js          what a score is worth on a home loan
 src/report.js         report check and complaint letter
+src/account.js        form fields, settings, backup and input checks
 src/calendar.js       real dates and the calendar file
 src/insight.js        points per action, odds of arriving
 src/charts.js         charts
@@ -327,7 +339,8 @@ src/profiles.js       sample people
 src/app.js            drawing and the editor
 test/                 tests
 scripts/compare.js    planner against the usual way
-vendor/               jsPDF 4.2.1, loaded only when a PDF is made
+assets/               logo and fonts
+vendor/               jsPDF 4.2.1 and the PDF font, loaded only when a PDF is made
 ```
 
 The typeface is [Overpass](assets/OVERPASS-LICENSE.txt), based on road-sign lettering, under the SIL Open Font License. PDFs are made with [jsPDF](vendor/JSPDF-LICENSE.txt), under the MIT License.

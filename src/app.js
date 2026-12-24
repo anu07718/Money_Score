@@ -1,10 +1,11 @@
 /* The page: state, drawing and the editor. All maths lives in the other files. */
 (function () {
-  const { route: R, month: M, score: S, money: W, report: C, calendar: K, insight: I, charts: G, pdf: P, samples } = globalThis.MoneyScore;
+  const { route: R, month: M, score: S, money: W, report: C, calendar: K, insight: I, charts: G, pdf: P, account: A, samples } = globalThis.MoneyScore;
   const $ = (id) => document.getElementById(id);
   const STORE = "money-score-profile";
   const DONE = "money-score-done";
   const THEME = "money-score-theme";
+  const SETTINGS = "money-score-settings";
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
   const esc = (x) => String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -30,11 +31,23 @@
       // Private windows may block storage. Everything still works for this visit.
     }
   };
+  const download = (content, type, name) => {
+    const url = URL.createObjectURL(new Blob([content], { type }));
+    Object.assign(document.createElement("a"), { href: url, download: name }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
   let toastTimer;
   const toast = (text) => {
-    $("toast").textContent = text;
+    const box = $("toast");
+    box.textContent = text;
+    // A popover sits above open windows. Reopening it puts it back on top.
+    if (box.matches(":popover-open")) box.hidePopover();
+    box.showPopover();
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => ($("toast").textContent = ""), 4000);
+    toastTimer = setTimeout(() => {
+      box.hidePopover();
+      box.textContent = "";
+    }, 4500);
   };
   const ordinal = (n) => {
     const teen = n % 100 >= 11 && n % 100 <= 13;
@@ -49,7 +62,8 @@
     bonus: "I get a ₹20,000 bonus",
   };
 
-  const state = { person: "anushka", input: null, events: new Set(), pick: 0, month: 1, life: "normal", done: new Set(load(DONE) || []), loan: { amount: 3000000, years: 20 } };
+  const state = { person: "anushka", input: null, events: new Set(), pick: 0, month: 1, done: new Set(A.cleanDone(load(DONE))), loan: { amount: 3000000, years: 20 } };
+  let settings = A.cleanSettings(load(SETTINGS));
   let view = null; // everything computed from state
 
   /* ---------- compute ---------- */
@@ -297,6 +311,15 @@
     $("progress-bar").style.width = `${list.length ? (done / list.length) * 100 : 0}%`;
   }
 
+  /** What each card will report, with and without this month's extra payments. */
+  function cardUse(step) {
+    const { plan } = step;
+    const cards = step.profile.cards.map((c) => ({ name: c.name, limit: c.limit, was: plan.withoutExtra[c.id] ?? 0, now: plan.reported[c.id] ?? 0 }));
+    const total = (key) => cards.reduce((s, c) => s + c[key], 0);
+    if (cards.length > 1) cards.push({ name: "All cards together", all: true, limit: total("limit"), was: total("was"), now: total("now") });
+    return cards;
+  }
+
   function renderMonth() {
     const { route } = view;
     const step = route.steps[state.month - 1];
@@ -326,14 +349,7 @@
       : `<li><div class="row-static"><div></div><div></div><div><b>Nothing to pay this month</b><span>Avoid new credit applications and let time work.</span></div></div></li>`;
     renderProgress(rows);
 
-    const cards = step.profile.cards.map((c) => ({ name: c.name, limit: c.limit, was: plan.withoutExtra[c.id] ?? 0, now: plan.reported[c.id] ?? 0 }));
-    if (cards.length > 1)
-      cards.push({
-        name: "All cards together", all: true,
-        limit: cards.reduce((s, c) => s + c.limit, 0),
-        was: cards.reduce((s, c) => s + c.was, 0),
-        now: cards.reduce((s, c) => s + c.now, 0),
-      });
+    const cards = cardUse(step);
     const edges = S.UTIL_BINS.map(([max]) => max).filter(Number.isFinite);
     const wide = (v) => Math.min(100, Math.max(0, v * 100)).toFixed(1) + "%";
     $("cards").innerHTML = cards.length
@@ -375,67 +391,73 @@
 
   const FLOW = {
     income: ["Income"], bank: ["In the bank"], short: ["Short by"],
-    living: ["Living costs", "var(--s2)"], bills: ["EMIs and dues", "var(--s3)"], overdue: ["Overdue bills", "var(--soft)"],
-    deposit: ["Fixed deposit", "var(--soft)"], extra: ["Extra to cards", "var(--s1)"], left: ["Left in the bank", "var(--s4)"],
+    living: ["Living costs", "s2"], bills: ["EMIs and dues", "s3"], overdue: ["Overdue bills", "soft"],
+    deposit: ["Fixed deposit", "soft"], extra: ["Extra to cards", "s1"], left: ["Left in the bank", "s4"],
   };
+  function flowOf(step) {
+    const money = I.moneyFlow(step.parent.profile, step.plan);
+    const named = (list) => list.map((x) => ({ amount: x.amount, name: FLOW[x.key][0], hue: FLOW[x.key][1], color: `var(--${FLOW[x.key][1]})` }));
+    return { sources: named(money.sources), targets: named(money.targets) };
+  }
+
+  /** What extra money buys this month: the curve, its best step, and a sentence about both. */
+  function rupeeOf(step) {
+    const curve = I.rupeeCurve(step.parent.profile, step.move);
+    if (curve.length < 2) return null;
+    const best = I.bestStep(curve);
+    const last = curve[curve.length - 1];
+    const flat = curve.find((c) => c.score >= last.score - 0.5);
+    const text = !best ? "Extra money does not move the score this month. It still cuts interest."
+      : `Going from ${rs(best.from)} to ${rs(best.to)} adds about ${Math.round(best.points)} point${Math.round(best.points) === 1 ? "" : "s"}, the best step on the chart.` +
+        (last.extra - flat.extra >= 1000 ? ` After ${rs(flat.extra)}, more money adds nothing this month.` : "");
+    return { curve, best, text, chosen: { extra: step.plan.extra, score: step.score } };
+  }
 
   function drawMonthCharts(still) {
     const step = view.route.steps[state.month - 1];
     if (!step) return;
-    const before = step.parent.profile;
-    const money = I.moneyFlow(before, step.plan);
-    const named = (list) => list.map((x) => ({ amount: x.amount, name: FLOW[x.key][0], color: FLOW[x.key][1] }));
-    draw("flow", G.flow, { sources: named(money.sources), targets: named(money.targets) }, still);
-
-    if (!still || !view.curve) view.curve = I.rupeeCurve(before, step.move);
-    const { curve } = view;
-    const best = I.bestStep(curve);
-    $("rupee-block").hidden = curve.length < 2;
-    if (curve.length > 1) {
-      const last = curve[curve.length - 1];
-      const flat = curve.find((c) => c.score >= last.score - 0.5);
-      $("rupee-text").textContent = !best ? "Extra money does not move the score this month. It still cuts interest."
-        : `Going from ${rs(best.from)} to ${rs(best.to)} adds about ${Math.round(best.points)} point${Math.round(best.points) === 1 ? "" : "s"}, the best step on the chart.` +
-          (last.extra - flat.extra >= 1000 ? ` After ${rs(flat.extra)}, more money adds nothing this month.` : "");
-      draw("rupee", G.rupee, { curve, best, chosen: { extra: step.plan.extra, score: step.score } }, still);
+    draw("flow", G.flow, flowOf(step), still);
+    if (!still || view.rupee === undefined) view.rupee = rupeeOf(step);
+    $("rupee-block").hidden = !view.rupee;
+    if (view.rupee) {
+      $("rupee-text").textContent = view.rupee.text;
+      draw("rupee", G.rupee, view.rupee, still);
     }
     drawDays(step, still);
-    drawCash(still);
+    draw("cash", G.cash, cashOf(step), still);
   }
 
   /* The month as a calendar: income, bills, extra payments and statement dates. */
   const KINDS = { income: "Money in", bill: "Bill", extra: "Extra payment", statement: "Statement date" };
-  let dayNotes = {};
-  function drawDays(step, still) {
+  function daysOf(step) {
     const { startDay } = view.start;
-    const before = step.parent.profile;
     const marks = {};
-    const add = (offset, kind, text, amount = 0) => {
-      const d = K.dateOf(view.begins, startDay, state.month, offset);
-      (marks[d.getTime()] ??= []).push({ kind, text, amount });
-    };
-    for (const i of before.income) add(M.offsetOf(i.day, startDay), "income", `${rs(i.amount)} comes in`, i.amount);
+    const add = (offset, kind, text) => (marks[K.dateOf(view.begins, startDay, step.month, offset).getTime()] ??= []).push({ kind, text });
+    for (const i of step.parent.profile.income) add(M.offsetOf(i.day, startDay), "income", `${rs(i.amount)} comes in`);
     for (const a of actions(step)) {
       if (a.missed) add(a.day, "bill", a.title);
-      else if (a.amount || a.type === "limit" || a.type === "dispute") add(a.day, a.bill ? "bill" : "extra", a.title, a.amount);
+      else if (a.amount || a.type === "limit" || a.type === "dispute") add(a.day, a.bill ? "bill" : "extra", a.title);
     }
     for (const c of step.profile.cards) add(M.offsetOf(c.statementDay, startDay), "statement", `${c.name} statement: the bureau sees this balance`);
-
-    const first = K.dateOf(view.begins, startDay, state.month, 0);
-    const end = K.arrival(view.begins, startDay, state.month);
-    const cells = [];
-    dayNotes = {};
-    for (let d = first, i = 0; d <= end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), i++) {
+    const end = K.arrival(view.begins, startDay, step.month);
+    const days = [];
+    for (let d = K.dateOf(view.begins, startDay, step.month, 0); d <= end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
       const list = marks[d.getTime()] || [];
-      const place = i ? "" : `grid-column-start:${((d.getDay() + 6) % 7) + 1};`;
-      const kinds = [...new Set(list.map((x) => x.kind))];
-      const inner = `<b>${d.getDate()}</b><span>${kinds.map((k) => `<i class="dot ${k}"></i>`).join("")}</span>`;
-      if (!list.length) cells.push(`<div class="cell" style="${place}">${inner}</div>`);
-      else {
-        dayNotes[d.getTime()] = `${dayMonth(d)}: ${list.map((x) => x.text).join(". ")}.`;
-        cells.push(`<button type="button" class="cell on ${kinds.includes("extra") ? "key-day" : ""}" data-day="${d.getTime()}" style="${place}animation-delay:${i * 18}ms" aria-label="${esc(dayNotes[d.getTime()])}">${inner}</button>`);
-      }
+      days.push({ date: d, kinds: [...new Set(list.map((x) => x.kind))], note: list.length ? `${dayMonth(d)}: ${list.map((x) => x.text).join(". ")}.` : "" });
     }
+    return days;
+  }
+
+  let dayNotes = {};
+  function drawDays(step, still) {
+    dayNotes = {};
+    const cells = daysOf(step).map(({ date: d, kinds, note }, i) => {
+      const place = i ? "" : `grid-column-start:${((d.getDay() + 6) % 7) + 1};`;
+      const inner = `<b>${d.getDate()}</b><span>${kinds.map((k) => `<i class="dot ${k}"></i>`).join("")}</span>`;
+      if (!note) return `<div class="cell" style="${place}">${inner}</div>`;
+      dayNotes[d.getTime()] = note;
+      return `<button type="button" class="cell on ${kinds.includes("extra") ? "key-day" : ""}" data-day="${d.getTime()}" style="${place}animation-delay:${i * 18}ms" aria-label="${esc(note)}">${inner}</button>`;
+    });
     $("day-note").textContent = "Select a marked day to see what happens.";
     draw("days", (box) => {
       box.innerHTML = `<div class="legend">${Object.entries(KINDS).map(([k, name]) => `<span><i class="dot ${k}"></i>${name}</span>`).join("")}</div>
@@ -443,21 +465,19 @@
     }, null, still);
   }
 
-  function drawCash(still) {
-    const step = view.route.steps[state.month - 1];
-    if (!step) return;
+  function cashOf(step) {
     const { startDay, cushion } = view.start;
     const p = step.parent.profile;
     const names = Object.fromEntries([...step.profile.cards, ...step.profile.loans].map((a) => [a.id, a.name]));
     const days = M.balanceByDay(p, step.plan).map((balance, d) => ({
       balance,
-      label: dayMonth(K.dateOf(view.begins, startDay, state.month, d)),
+      label: dayMonth(K.dateOf(view.begins, startDay, step.month, d)),
       notes: [
         ...p.income.filter((i) => M.offsetOf(i.day, startDay) === d).map((i) => `+ ${rs(i.amount)} income`),
         ...step.plan.payments.filter((x) => x.day === d).map((x) => `− ${rs(x.amount)} ${x.type === "deposit" ? "fixed deposit" : names[x.id] || ""}`),
       ],
     }));
-    draw("cash", G.cash, { days, cushion: cushion || 0 }, still);
+    return { days, cushion: cushion || 0 };
   }
 
   /* ---------- the card ---------- */
@@ -547,7 +567,7 @@
     }
     $("dial").querySelector(".fill").style.strokeDashoffset = 1 - share(value);
     $("dial").querySelector(".flag").style.transform = `rotate(${share(target) * 180}deg)`;
-    $("dial").querySelector("span").textContent = m === 0 ? "today" : `${m === route.months ? "on arrival" : `end of month ${m}`}, from ${Math.round(start.score)}`;
+    $("dial").querySelector("span").textContent = m === 0 ? "today" : `${m === route.months ? "on arrival" : `month ${m}`}, from ${Math.round(start.score)}`;
     const text = $("dial").querySelector("b");
     const from = DIAL.now ?? start.score;
     const began = performance.now();
@@ -583,21 +603,31 @@
     const { start, route } = view;
     $("points").hidden = !route.months;
     if (!route.months) return;
-    const last = route.steps[route.months - 1].profile;
     if (!still) view.points = pointNames();
     draw("waterfall", G.waterfall, { from: start.score, to: route.score, parts: view.points }, still);
-    const [before, after] = [S.factors(start), S.factors(last)];
-    draw("strengths", G.strengths, FACTORS.map(([key, name, most]) => ({ name, before: before[key] / most, after: after[key] / most })), still);
+    draw("strengths", G.strengths, factorsOf(), still);
+    const debt = debtOf();
+    $("debt-block").hidden = !debt;
+    if (debt) draw("debt", G.debt, debt, still);
+  }
 
+  function factorsOf() {
+    const { start, route } = view;
+    const [before, after] = [S.factors(start), S.factors(route.steps[route.months - 1].profile)];
+    return FACTORS.map(([key, name, most]) => ({ name, before: before[key] / most, after: after[key] / most }));
+  }
+
+  /** Card balances at each month end, or null when there is no card debt to show. */
+  function debtOf() {
+    const { start, route } = view;
     const stages = [start, ...route.steps.map((s) => s.profile)];
-    const owed = last.cards
+    const owed = route.steps[route.months - 1].profile.cards
       .map((c) => ({ name: c.name, values: stages.map((p) => Math.max(0, p.cards.find((x) => x.id === c.id)?.balance || 0)) }))
       .sort((a, b) => b.values[0] - a.values[0]);
     const series = owed.length > 4
       ? [...owed.slice(0, 3), { name: "Other cards", values: stages.map((_, i) => owed.slice(3).reduce((s, c) => s + c.values[i], 0)) }]
       : owed;
-    $("debt-block").hidden = !series.some((c) => c.values.some((v) => v > 0));
-    if (!$("debt-block").hidden) draw("debt", G.debt, { labels: monthLabels(route.months + 1), series }, still);
+    return series.some((c) => c.values.some((v) => v > 0)) ? { labels: monthLabels(route.months + 1), series } : null;
   }
 
   const monthLabels = (n) => Array.from({ length: n }, (_, m) => (m ? date(K.arrival(view.begins, view.start.startDay, m), { month: "short" }) : "Today"));
@@ -622,14 +652,14 @@
     view.odds = null;
     $("odds").hidden = !show;
     $("odds-link").textContent = "";
-    document.querySelectorAll("[data-life]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.life === state.life));
+    document.querySelectorAll("[data-life]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.life === settings.life));
     if (!show) return;
     $("odds-title").textContent = "How sure is this date?";
     $("odds-text").textContent = "Living through your plan 300 times…";
     $("cushions").innerHTML = "";
-    const l = I.LIFE[state.life];
-    $("odds-note").textContent = `Each month in a ${state.life} life has a ${pct(l.cost)} chance of a surprise cost (5 to 25% of income), ${pct(l.late)} of a late salary, ${pct(l.splurge)} of overspending on a card, and a request for a higher limit is refused ${pct(l.refuse)} of the time. These rates are assumptions, not measured data. After each surprise the plan is worked out again.`;
-    const options = { life: state.life };
+    const l = I.LIFE[settings.life];
+    $("odds-note").textContent = `Each month in a ${settings.life} life has a ${pct(l.cost)} chance of a surprise cost (5 to 25% of income), ${pct(l.late)} of a late salary, ${pct(l.splurge)} of overspending on a card, and a request for a higher limit is refused ${pct(l.refuse)} of the time. These rates are assumptions, not measured data. After each surprise the plan is worked out again.`;
+    const options = { life: settings.life };
     inBackground(id, I.simulator(start, route, target, options), (odds) => {
       view.odds = odds;
       showOdds();
@@ -660,7 +690,7 @@
   function oddsText() {
     const { odds, route } = view;
     const half = odds.by.findIndex((x) => x >= 0.5);
-    return `The plan says ${months(route.months)}. In a ${state.life} life it arrives by then ${Math.round(odds.onTime * 100)}% of the time. ` +
+    return `The plan says ${months(route.months)}. In a ${settings.life} life it arrives by then ${Math.round(odds.onTime * 100)}% of the time. ` +
       (odds.sureBy != null ? `You can be fairly sure (80%) by ${by(odds.sureBy)}.` : half >= 0 ? `It is more likely than not by ${by(half)}, but never reaches 80% in the ${odds.by.length - 1} months tested.` : `Fewer than half of the runs arrive in the ${odds.by.length - 1} months tested.`);
   }
 
@@ -685,20 +715,41 @@
 
   /* ---------- PDF ---------- */
 
+  /** The odds and the impact chart are worked out in the background, so wait for them. */
+  async function settled() {
+    const waiting = () => (!$("odds").hidden && !view.odds) || (!$("impact-block").hidden && !view.impact);
+    for (let i = 0; i < 100 && waiting(); i++) await new Promise((r) => setTimeout(r, 100));
+  }
+
   async function downloadPdf() {
+    await settled();
     const { route, start, target, scores, odds, usual } = view;
-    const saving = W.worth(start.score, route.score, state.loan.amount, state.loan.years).saving;
-    const labels = monthLabels(route.months + 1);
+    const { amount, years } = state.loan;
+    const loan = W.worth(start.score, route.score, amount, years);
+    const [here, there] = [W.slabFor(start.score), W.slabFor(route.score)];
+    const compare = usual && usual.months !== route.months ? usual.scores.slice(0, route.months + 5) : null;
+    const first = route.steps[0];
     const doc = await P.build({
       name: state.input.name,
       made: fullDate(new Date()),
       title: $("headline").textContent,
       summary: $("subline").textContent,
-      facts: [["Today", Math.round(start.score)], ["On arrival", Math.round(route.score)], ["Beyond regular bills", rs(route.money)], saving > 0 ? ["Home loan saving", lakh(saving)] : ["Usual way", usual?.months ? months(usual.months) : "–"]],
-      scores: scores.map((score, i) => ({ score, label: labels[i] })),
-      target,
-      points: view.points,
-      odds: odds ? `${oddsText()} This comes from 300 simulated futures with assumed rates of surprise costs and late salaries.` : "",
+      facts: [["Today", Math.round(start.score)], ["On arrival", Math.round(route.score)], ["Beyond regular bills", rs(route.money)], loan.saving > 0 ? ["Home loan saving", lakh(loan.saving)] : ["Usual way", usual?.months ? months(usual.months) : "–"]],
+      scores, target, usual: compare,
+      labels: monthLabels(Math.max(scores.length, compare?.length || 0)),
+      points: { from: start.score, to: route.score, parts: view.points },
+      odds: odds && { ...odds, labels: monthLabels(odds.by.length), mark: route.months, text: `${oddsText()} This comes from 300 simulated futures with assumed rates of surprise costs and late salaries.` },
+      debt: debtOf(),
+      factors: factorsOf(),
+      impact: view.impact,
+      loan: {
+        text: `${lakh(amount)} over ${years} years, compared with a score of 800. SBI’s lowest rates, as listed by Ambak in November 2026.`,
+        slabs: loan.extra.map((s) => ({ ...s, tag: s.min === here?.min && s.min === there?.min ? "You" : s.min === here?.min ? "You today" : s.min === there?.min ? "After your route" : "" })),
+      },
+      firstMonth: {
+        title: "Month 1 in pictures", dates: `${fullDate(K.dateOf(view.begins, start.startDay, 1, 0))} to ${fullDate(K.arrival(view.begins, start.startDay, 1))}`,
+        flow: flowOf(first), rupee: rupeeOf(first), cash: cashOf(first), cards: cardUse(first), days: daysOf(first),
+      },
       months: route.steps.map((step) => ({
         title: `Month ${step.month}: ${Math.round(step.parent.score)} to ${Math.round(step.score)}`,
         actions: actions(step).map((a) => ({ date: dayMonth(a.date), title: a.title, why: a.why, done: state.done.has(a.key) })),
@@ -711,8 +762,8 @@
   /* ---------- theme, journey, celebration ---------- */
 
   const ICONS = {
-    dark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg>',
-    light: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>',
+    dark: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg>',
+    light: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>',
   };
   const theme = () => document.documentElement.dataset.theme;
   function showTheme() {
@@ -721,30 +772,34 @@
     $("theme").title = $("theme").getAttribute("aria-label");
     document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue("--hero").trim();
   }
-  function switchTheme() {
+  const systemDark = matchMedia("(prefers-color-scheme: dark)");
+  const themeChoice = () => {
+    try {
+      return localStorage.getItem(THEME) || "auto";
+    } catch {
+      return "auto";
+    }
+  };
+  /** choice: "light", "dark", or "auto" to follow the device. The change starts from the control used. */
+  function setTheme(choice, from) {
+    try {
+      if (choice === "auto") localStorage.removeItem(THEME);
+      else localStorage.setItem(THEME, choice);
+    } catch {
+      // Not remembered, but it still works for this visit.
+    }
+    const next = choice === "auto" ? (systemDark.matches ? "dark" : "light") : choice;
+    if (next === theme()) return;
     const change = () => {
-      document.documentElement.dataset.theme = theme() === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = next;
       showTheme();
     };
-    const done = () => {
-      try {
-        localStorage.setItem(THEME, theme());
-      } catch {
-        // Not remembered, but it still works for this visit.
-      }
-    };
-    if (!document.startViewTransition || calm.matches) {
-      change();
-      return done();
-    }
+    if (!document.startViewTransition || calm.matches || !from) return change();
     // The new theme spreads out from the button.
-    const r = $("theme").getBoundingClientRect();
+    const r = from.getBoundingClientRect();
     const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
     const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-    document.startViewTransition(() => {
-      change();
-      done();
-    }).ready.then(() => {
+    document.startViewTransition(change).ready.then(() => {
       document.documentElement.animate(
         { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`] },
         { duration: 550, easing: "ease-in-out", pseudoElement: "::view-transition-new(root)" },
@@ -833,14 +888,14 @@
     $("report-title").textContent = issues.length
       ? `${issues.length} thing${issues.length === 1 ? "" : "s"} to fix in your report`
       : accounts.length ? "No errors found in your report" : "Check your report for errors";
-    $("edit-report").textContent = accounts.length ? "Edit accounts" : "Add accounts";
+    $("edit-report").textContent = accounts.length ? "Edit report entries" : "Add report entries";
     $("issues").innerHTML = issues.length
       ? issues.map((i) => {
           const [title, advice] = ISSUES[i.type](i);
           const who = i.accounts.map((a) => `${a.lender}, ${a.kind.toLowerCase()}, ${rs(a.amount)}`).join(" and ");
           return `<li><b>${esc(title)}</b>${who ? `<p>${esc(who)}</p>` : "<p></p>"}<p>${esc(advice)}</p></li>`;
         }).join("")
-      : `<li><b>${accounts.length ? "Nothing looks wrong" : "No accounts added yet"}</b><p>${accounts.length ? `Checked ${accounts.length} account${accounts.length === 1 ? "" : "s"}.` : "You can download your report from any bureau, then copy the accounts in."}</p></li>`;
+      : `<li><b>${accounts.length ? "Nothing looks wrong" : "Nothing added yet"}</b><p>${accounts.length ? `Checked ${accounts.length} ${accounts.length === 1 ? "entry" : "entries"}.` : "Download your report from any bureau, then copy its loans and cards in."}</p></li>`;
     $("letter-box").hidden = !text;
     $("letter").textContent = text;
     $("deadline").textContent = `Send it today and it should be resolved by ${fullDate(due)}. After that you are owed ${rs(C.DAILY)} a day, but only if you gave your UPI ID or bank account in the complaint.`;
@@ -878,58 +933,18 @@
 
   /* ---------- editor ---------- */
 
-  const day = (key, label) => ({ key, label, min: 1, max: 31 });
-  const money = (key, label, min = 0) => ({ key, label, min, max: 1e8 });
-  const LISTS = {
-    income: { title: "Money coming in each month", add: "Add income", fields: [day("day", "Day of month"), money("amount", "Amount (₹)", 1)], blank: { day: 1, amount: 30000 } },
-    cards: {
-      title: "Credit cards", add: "Add a card",
-      hint: "The statement date matters most. It is printed on every bill, and it is usually when the bank reports your balance.",
-      fields: [
-        { key: "name", label: "Card", text: true }, money("limit", "Limit (₹)", 1), money("balance", "Balance now (₹)"), money("spend", "New spend a month (₹)"),
-        { key: "apr", label: "Interest (% a year)", min: 0, max: 60 }, day("statementDay", "Statement day"), day("dueDay", "Due day"), { key: "ageMonths", label: "Age (months)", min: 0, max: 600 },
-      ],
-      blank: { name: "New card", limit: 50000, balance: 0, spend: 0, apr: 42, statementDay: 15, dueDay: 5, ageMonths: 12, overdue: 0 },
+  const { LISTS, BASICS } = A;
+  // Two windows share one form: your numbers feed the route, report entries feed the error check.
+  const EDITORS = {
+    numbers: {
+      title: "Your numbers", submit: "Find my route",
+      steps: [{ label: "You", basics: true, lists: ["income"] }, { label: "Cards", lists: ["cards"] }, { label: "Loans", lists: ["loans"] }, { label: "History", lists: ["lates", "inquiries"] }],
     },
-    loans: {
-      title: "Loans and EMIs", add: "Add a loan",
-      fields: [
-        { key: "name", label: "Loan", text: true }, money("emi", "EMI (₹)"), day("dueDay", "Due day"), money("outstanding", "Still owed (₹)"), money("overdue", "Overdue now (₹)"),
-        { key: "ageMonths", label: "Age (months)", min: 0, max: 600 }, { key: "secured", label: "Secured (home, car, gold)", check: true },
-      ],
-      blank: { name: "New loan", emi: 2000, dueDay: 5, outstanding: 24000, overdue: 0, ageMonths: 6, secured: false },
-    },
-    lates: {
-      title: "Late payments on your report", add: "Add a late payment",
-      fields: [{ key: "monthsAgo", label: "Months ago", min: 0, max: 84 }, { key: "disputed", label: "This one isn’t mine", check: true }], blank: { monthsAgo: 3, disputed: false },
-    },
-    report: {
-      title: "Accounts on your credit report", add: "Add an account",
-      hint: "Copy these from your report. This step only feeds the error check. It does not change your route.",
-      fields: [
-        { key: "lender", label: "Lender", text: true },
-        { key: "kind", label: "Type", options: ["Credit card", "Personal loan", "Consumer loan", "Education loan", "Two-wheeler loan", "Car loan", "Home loan", "Gold loan", "Other loan"] },
-        money("amount", "Loan or limit (₹)", 1), { key: "opened", label: "Opened", month: true },
-        { key: "status", label: "Status", options: ["open", "closed", "settled"] }, money("balance", "Balance shown (₹)"),
-        { key: "last4", label: "Last 4 digits (optional)", text: true, optional: true, maxlength: 4 },
-        { key: "paidOff", label: "I paid this off", check: true }, { key: "notMine", label: "This isn’t mine", check: true },
-      ],
-      blank: { lender: "", kind: "Personal loan", amount: 50000, opened: "2025-01", status: "open", balance: 0, last4: "", paidOff: false, notMine: false },
-    },
-    inquiries: { title: "Loan or card applications in the last year", add: "Add an application", fields: [{ key: "ago", label: "Months ago", min: 0, max: 12 }], blank: { ago: 1 } },
+    report: { title: "Your credit report", submit: "Check for errors", steps: [{ lists: ["report"] }] },
   };
-  const BASICS = [
-    { key: "score", label: "Your score today", min: 300, max: 900 }, { key: "target", label: "Target score", min: 600, max: 850 }, day("startDay", "Plan starts on day"),
-    money("cashNow", "Cash in bank (₹)"), money("essentials", "Living costs a month (₹)"), money("cushion", "Always keep aside (₹)"),
-  ];
-  const STEPS = [
-    { label: "You", basics: true, lists: ["income"] },
-    { label: "Cards", lists: ["cards"] },
-    { label: "Loans", lists: ["loans"] },
-    { label: "History", lists: ["lates", "inquiries"] },
-    { label: "Report", lists: ["report"] },
-  ];
+  let editor = EDITORS.numbers;
   let draft = null;
+  let example = null; // whose sample numbers the form starts from, if any
   let at = 0;
 
   function field(f, value, path) {
@@ -942,13 +957,17 @@
   }
 
   function renderEditor() {
-    const step = STEPS[at];
-    $("steps").innerHTML = STEPS.map((s, i) => `<button type="button" data-step="${i}" ${i === at ? 'aria-current="step"' : ""}>${s.label}</button>`).join("");
+    const { steps, title, submit } = editor;
+    const step = steps[at];
+    $("editor-title").textContent = title;
+    $("submit").textContent = submit;
+    $("steps").hidden = $("back").hidden = $("forward").hidden = steps.length === 1;
+    $("steps").innerHTML = steps.map((s, i) => `<button type="button" data-step="${i}" ${i === at ? 'aria-current="step"' : ""}>${s.label}</button>`).join("");
     $("back").disabled = at === 0;
-    $("forward").disabled = at === STEPS.length - 1;
+    $("forward").disabled = at === steps.length - 1;
     $("fields").innerHTML =
-      (step.basics ? `${state.person === "mine" ? "" : `<p class="hint">These are ${esc(state.input.name)}’s numbers, as an example. Replace them with yours.</p>`}
-        <fieldset><legend>About you</legend><div class="row">${BASICS.map((f) => field(f, draft[f.key] ?? 0, f.key)).join("")}</div></fieldset>` : "") +
+      (example && at === 0 ? `<p class="hint">These are ${esc(example)}’s ${editor === EDITORS.report ? "report entries" : "numbers"}, as an example. Replace them with yours.</p>` : "") +
+      (step.basics ? `<fieldset><legend>About you</legend><div class="row">${BASICS.map((f) => field(f, draft[f.key] ?? 0, f.key)).join("")}</div></fieldset>` : "") +
       step.lists.map((key) => [key, LISTS[key]]).map(([key, list]) => `<fieldset><legend>${list.title}</legend>${list.hint ? `<p class="hint">${list.hint}</p>` : ""}
         ${draft[key].map((item, i) => `<div class="row">${list.fields.map((f) => field(f, item[f.key], `${key}.${i}.${f.key}`)).join("")}<button type="button" class="quiet" data-remove="${key}.${i}">Remove</button></div>`).join("")}
         <button type="button" class="quiet add" data-add="${key}">${list.add}</button></fieldset>`).join("");
@@ -956,18 +975,22 @@
 
   /** Only the current step is on the page, so check it before leaving it. */
   function goTo(step) {
-    if (step < 0 || step >= STEPS.length || !$("form").reportValidity()) return;
+    if (step < 0 || step >= editor.steps.length || !$("form").reportValidity()) return;
     at = step;
     renderEditor();
     $("fields").scrollTop = 0;
   }
 
-  function openEditor(step = 0) {
-    draft = structuredClone(state.input);
-    draft.report = draft.report || [];
+  /** Always edits the user's own numbers. Until there are any, it starts from the sample on show. */
+  function openEditor(which) {
+    editor = EDITORS[which];
+    const own = state.person === "mine" ? state.input : saved();
+    example = own ? null : state.input.name;
+    draft = structuredClone(own || state.input);
     draft.inquiries = draft.inquiries.map((ago) => ({ ago }));
-    at = step;
+    at = 0;
     renderEditor();
+    $("fields").scrollTop = 0;
     $("editor").showModal();
   }
 
@@ -992,34 +1015,209 @@
     if (add || remove) renderEditor();
   });
   $("form").addEventListener("submit", () => {
-    const input = { ...draft, inquiries: draft.inquiries.map((x) => x.ago), name: "My numbers", about: "" };
+    const input = A.cleanProfile({ ...draft, inquiries: draft.inquiries.map((x) => x.ago) });
     save(STORE, input);
     choose("mine", input);
+    toast(editor === EDITORS.report ? `${$("report-title").textContent}.` : "Saved in this browser. Here is your route.");
   });
-  $("close").onclick = () => $("editor").close();
   $("back").onclick = () => goTo(at - 1);
   $("forward").onclick = () => goTo(at + 1);
   $("steps").onclick = (e) => e.target.dataset.step && goTo(Number(e.target.dataset.step));
 
   /* ---------- wiring ---------- */
 
-  const saved = () => load(STORE);
+  const saved = () => A.cleanProfile(load(STORE));
+  /** Small changes made on the page (target, money kept aside) belong to the user's numbers too. */
+  const keep = () => state.person === "mine" && save(STORE, state.input);
+
+  function listPeople() {
+    const own = settings.name ? `${settings.name}, my numbers` : "My numbers";
+    $("person").innerHTML =
+      (state.person === "mine" || saved() ? `<option value="mine">${esc(own)}</option>` : "") +
+      Object.entries(samples).map(([key, s]) => `<option value="${key}">${s.name}, ${s.about}</option>`).join("");
+    $("person").value = state.person;
+  }
 
   function choose(person, input) {
     Object.assign(state, { person, input: structuredClone(input), pick: 0, month: 1 });
+    if (person === "mine") state.input.name = settings.name || "You";
     state.events.clear();
-    const mine = saved() || (person === "mine" ? input : null);
-    $("person").innerHTML =
-      (mine ? `<option value="mine">My numbers</option>` : "") +
-      Object.entries(samples).map(([key, s]) => `<option value="${key}">${s.name}, ${s.about}</option>`).join("");
-    $("person").value = person;
+    listPeople();
     compute();
     renderReport();
   }
 
-  $("person").onchange = (e) => choose(e.target.value, e.target.value === "mine" ? saved() || state.input : samples[e.target.value]);
-  $("edit").onclick = () => openEditor(0);
-  $("edit-report").onclick = () => openEditor(STEPS.length - 1);
+  $("person").onchange = (e) => {
+    const own = e.target.value === "mine";
+    choose(e.target.value, own ? saved() || state.input : samples[e.target.value]);
+    closeMenu();
+  };
+
+  /* ---------- the menu on small screens ---------- */
+
+  const page = document.querySelector(".page");
+  function openMenu() {
+    $("side").classList.add("open");
+    $("shade").hidden = false;
+    page.inert = document.querySelector(".topbar").inert = true;
+    $("menu").setAttribute("aria-expanded", "true");
+    $("shut").focus();
+  }
+  function closeMenu(refocus) {
+    if (!$("side").classList.contains("open")) return;
+    $("side").classList.remove("open");
+    $("shade").hidden = true;
+    page.inert = document.querySelector(".topbar").inert = false;
+    $("menu").setAttribute("aria-expanded", "false");
+    if (refocus) $("menu").focus();
+  }
+  $("menu").onclick = openMenu;
+  $("shut").onclick = $("shade").onclick = () => closeMenu(true);
+  $("side").addEventListener("click", (e) => e.target.closest("a") && closeMenu());
+  document.addEventListener("keydown", (e) => e.key === "Escape" && closeMenu(true));
+  matchMedia("(min-width: 1000px)").addEventListener("change", () => closeMenu());
+
+  /* ---------- windows ---------- */
+
+  const OPEN = { numbers: () => openEditor("numbers"), report: () => openEditor("report"), calendar: openPlanner, settings: openSettings };
+  document.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => {
+    closeMenu();
+    OPEN[b.dataset.open]();
+  }));
+  document.querySelectorAll("dialog").forEach((d) => {
+    d.querySelector(".close").onclick = () => d.close();
+    d.addEventListener("click", (e) => e.target === d && d !== $("editor") && d.close()); // a click outside
+  });
+
+  /* ---------- calendar ---------- */
+
+  let span = "plan";
+  const reminders = (which) => {
+    const { steps } = view.route;
+    return (which === "month" ? [steps[state.month - 1]] : steps).flatMap(actions).map((a) => ({ date: a.date, title: a.title, note: a.why }));
+  };
+  function renderPlanner() {
+    const list = reminders(span);
+    const count = (which) => `${reminders(which).length} reminder${reminders(which).length === 1 ? "" : "s"}`;
+    document.querySelectorAll("[data-span]").forEach((b) => {
+      b.setAttribute("aria-pressed", b.dataset.span === span);
+      b.textContent = b.dataset.span === "month" ? `Month ${state.month}: ${count("month")}` : `Whole plan: ${count("plan")}`;
+    });
+    $("preview").innerHTML = list.slice(0, 3).map((r) => `<li><b>${dayMonth(r.date)}</b><span>${esc(r.title)}</span></li>`).join("") +
+      (list.length > 3 ? `<li class="more">and ${list.length - 3} more, up to ${fullDate(list[list.length - 1].date)}</li>` : "");
+    $("ics").disabled = !list.length;
+  }
+  function openPlanner() {
+    renderPlanner();
+    $("planner").showModal();
+  }
+  $("span").onclick = (e) => {
+    if (!e.target.dataset.span) return;
+    span = e.target.dataset.span;
+    renderPlanner();
+  };
+  $("ics").onclick = () => {
+    const list = reminders(span);
+    download(K.toIcs(list, new Date(), settings.remindAt), "text/calendar", "money-score-plan.ics");
+    $("planner").close();
+    toast(`Saved with ${list.length} reminder${list.length === 1 ? "" : "s"}. Open the file to add them.`);
+  };
+
+  /* ---------- account settings ---------- */
+
+  const COLOURS = { rose: "Rose", plum: "Plum", night: "Night", teal: "Teal" };
+  const PERSON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg>';
+
+  function showSettings() {
+    const letters = A.initials(settings.name);
+    document.querySelectorAll(".avatar").forEach((a) => (a.innerHTML = letters ? esc(letters) : PERSON));
+    $("account-name").textContent = settings.name || "You";
+    $("plastic").dataset.card = settings.card;
+    document.querySelectorAll(".hours").forEach((s) => (s.value = settings.remindAt));
+    $("swatches").innerHTML = A.CARD_COLOURS.map((c) => `<button type="button" data-card="${c}" aria-pressed="${c === settings.card}"><i></i>${COLOURS[c]}</button>`).join("");
+    document.querySelectorAll("[data-theme-choice]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.themeChoice === themeChoice()));
+    $("data-note").textContent = saved() ? "Your numbers are saved in this browser." : "You have not entered your own numbers yet. The page is showing a made-up example.";
+  }
+  function change(update) {
+    settings = A.cleanSettings({ ...settings, ...update });
+    save(SETTINGS, settings);
+    showSettings();
+  }
+  function openSettings() {
+    $("my-name").value = settings.name;
+    $("wipe-check").hidden = true;
+    showSettings();
+    $("settings").showModal();
+  }
+  $("my-name").oninput = (e) => {
+    change({ name: e.target.value });
+    listPeople();
+    if (state.person !== "mine") return;
+    state.input.name = settings.name || "You";
+    renderPlastic();
+  };
+  $("swatches").onclick = (e) => {
+    const button = e.target.closest("[data-card]");
+    if (!button) return;
+    change({ card: button.dataset.card });
+    $("swatches").querySelector('[aria-pressed="true"]').focus();
+  };
+  $("themes").onclick = (e) => {
+    if (!e.target.dataset.themeChoice) return;
+    setTheme(e.target.dataset.themeChoice, e.target);
+    showSettings();
+  };
+  document.querySelectorAll(".hours").forEach((s) => (s.onchange = () => change({ remindAt: Number(s.value) })));
+
+  $("save-backup").onclick = () => {
+    download(A.backup({ profile: saved(), settings, done: [...state.done] }), "application/json", "money-score-backup.json");
+    toast("Backup saved. It holds your financial details, so keep it somewhere private.");
+  };
+  $("load-backup").onclick = () => $("backup-file").click();
+  $("backup-file").onchange = async (e) => {
+    const [file] = e.target.files;
+    e.target.value = ""; // so the same file can be chosen again
+    if (!file) return;
+    try {
+      if (file.size > 2e6) throw new Error("That file is not a Money Score backup.");
+      const found = A.restore(await file.text());
+      state.done = new Set(found.done);
+      save(DONE, found.done);
+      change(found.settings);
+      if (found.profile) save(STORE, found.profile);
+      if (found.profile) choose("mine", found.profile);
+      else render();
+      $("my-name").value = settings.name;
+      toast(found.profile ? "Backup restored. The page now shows your numbers." : "Backup restored. It held settings, but no numbers.");
+    } catch (error) {
+      toast(error.message);
+    }
+  };
+  $("wipe").onclick = () => {
+    $("wipe-check").hidden = false;
+    $("wipe-no").focus();
+  };
+  $("wipe-no").onclick = () => {
+    $("wipe-check").hidden = true;
+    $("wipe").focus();
+  };
+  $("wipe-yes").onclick = () => {
+    try {
+      [STORE, DONE, SETTINGS].forEach((key) => localStorage.removeItem(key));
+    } catch {
+      // Nothing was stored.
+    }
+    settings = A.cleanSettings(null);
+    state.done.clear();
+    setTheme("auto");
+    showSettings();
+    choose("anushka", samples.anushka);
+    $("settings").close();
+    toast("Everything is deleted. The page is back to the example.");
+  };
+
+  /* ---------- the rest of the page ---------- */
+
   $("directions").onchange = (e) => {
     const { key } = e.target.dataset;
     if (!key) return;
@@ -1037,14 +1235,15 @@
     cell.setAttribute("aria-pressed", "true");
     $("day-note").textContent = dayNotes[cell.dataset.day];
   };
-  $("theme").onclick = switchTheme;
+  $("theme").onclick = () => setTheme(theme() === "dark" ? "light" : "dark", $("theme"));
+  systemDark.addEventListener("change", () => themeChoice() === "auto" && setTheme("auto"));
   $("play").onclick = play;
   $("pdf").onclick = async () => {
     $("pdf").disabled = true;
     $("pdf").textContent = "Making your PDF…";
     try {
       await downloadPdf();
-      toast("PDF saved: your route, checklist and complaint letter.");
+      toast("PDF saved, with your charts, checklist and complaint letter.");
     } catch (error) {
       console.error(error);
       toast("The PDF could not be made. Check your connection and try again.");
@@ -1054,22 +1253,16 @@
   };
   $("life").onclick = (e) => {
     if (!e.target.dataset.life) return;
-    state.life = e.target.dataset.life;
+    change({ life: e.target.dataset.life });
     renderOdds();
   };
   $("cushions").onclick = (e) => {
     if (e.target.dataset.cushion == null) return;
     state.input.cushion = Number(e.target.dataset.cushion);
+    keep();
     state.pick = 0;
     compute();
     toast(`Rerouted, keeping ${rs(state.input.cushion)} aside.`);
-  };
-  $("calendar").onclick = () => {
-    const events = view.route.steps.flatMap(actions).map((a) => ({ date: a.date, title: a.title, note: a.why }));
-    const url = URL.createObjectURL(new Blob([K.toIcs(events, new Date())], { type: "text/calendar" }));
-    Object.assign(document.createElement("a"), { href: url, download: "money-score-plan.ics" }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast(`${events.length} reminders saved. Open the file to add them to your calendar.`);
   };
   $("copy").onclick = async () => {
     try {
@@ -1090,6 +1283,7 @@
   $("target").oninput = (e) => ($("target-out").textContent = e.target.value);
   $("target").onchange = (e) => {
     state.input.target = Number(e.target.value);
+    keep();
     compute();
   };
   $("routes").onclick = (e) => {
@@ -1122,15 +1316,15 @@
   $("next").onclick = () => (stopPlaying(), selectMonth(state.month + 1));
 
   showTheme();
-  choose("anushka", samples.anushka);
+  showSettings();
+  const own = saved();
+  choose(own ? "mine" : "anushka", own || samples.anushka);
   // Highlight the section being read.
   const links = [...document.querySelectorAll("nav a")];
   function markSection(hash) {
     links.forEach((a) => a.toggleAttribute("aria-current", a.hash === hash));
     const link = links.find((a) => a.hash === hash);
     Object.assign($("pill").style, { width: `${link.offsetWidth}px`, height: `${link.offsetHeight}px`, transform: `translate(${link.offsetLeft}px, ${link.offsetTop}px)` });
-    const nav = link.parentElement;
-    nav.scrollTo({ left: link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2, behavior: calm.matches ? "auto" : "smooth" });
   }
   const spy = new IntersectionObserver(
     (entries) => {
