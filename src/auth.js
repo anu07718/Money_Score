@@ -3,7 +3,7 @@
    change the matching address in vercel.json (a test checks that the two agree). */
 (function (root) {
   const MS = (root.MoneyScore = root.MoneyScore || {});
-  const KEY = "pk_test_bW9yYWwtcmFwdG9yLTg0MTAuY2xlcmsuYWNjb3VudHMuZGV2JA";
+  const KEY = "pk_test_ZWFnZXItcGlnbGV0LTgxNTkuY2xlcmsuYWNjb3VudHMuZGV2JA";
   const host = atob(KEY.split("_")[2]).slice(0, -1);
   const HINT = "money-score-signed-in"; // lets the homepage greet people without loading Clerk
 

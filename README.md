@@ -50,7 +50,7 @@ The smallest product that answers the whole question is a **route**, a **dated t
 | 🔍 | **Report check** | Is my report wrong, and what do I write to the bureau? |
 | 📄 | **Illustrated PDF** | Can I print the plan, with its charts, checklist and letter? |
 | ⏰ | **Calendar reminders** | How do I get each payment into the calendar I already use? |
-| 🔐 | **Accounts** | Can I sign up with email or Google, and keep my plan apart from other people using this browser? |
+| 🔐 | **Accounts** | Can I sign up with email, Google, Apple or Microsoft, and keep my plan apart from other people using this browser? |
 | 👤 | **Account settings** | Can I set my name, card colour, theme and reminder time, and back up or delete my data? |
 
 It has light and dark themes, works on phones, and turns animation off for people who ask their device for less motion.
