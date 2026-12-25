@@ -5,6 +5,7 @@
 ### Google Maps for your credit score
 
 [![Live demo](https://img.shields.io/badge/Live_demo-money--score.vercel.app-c92a62?style=for-the-badge)](https://money-score.vercel.app)
+[![Presentation](https://img.shields.io/badge/Presentation-21_slides-7a1240?style=for-the-badge)](docs/Money_Score_presentation.pdf)
 ![JavaScript](https://img.shields.io/badge/Plain_JavaScript-no_build-f2a600?style=for-the-badge)
 ![Runs in the browser](https://img.shields.io/badge/Your_data-stays_in_the_browser-00a888?style=for-the-badge)
 
@@ -14,7 +15,17 @@ Tell it where you are (648) and where you want to be (750). It gives you turn-by
 
 **Try it:** open the [live site](https://money-score.vercel.app) and choose **See a sample plan** to look around without an account, or create one to plan with your own numbers.
 
-**Contents:** [Problem](#-the-problem) · [MVP](#-the-mvp-what-works-today) · [USP](#-the-usp-what-makes-it-different) · [Screens](#-see-it) · [Architecture](#-architecture) · [Algorithms](#-the-algorithms) · [Results](#-does-it-beat-the-usual-way) · [Run it](#-run-it) · [Limits](#-limits)
+**Contents:** [Presentation](#-presentation) · [Problem](#-the-problem) · [MVP](#-the-mvp-what-works-today) · [USP](#-the-usp-what-makes-it-different) · [Screens](#-see-it) · [Architecture](#-architecture) · [Algorithms](#-the-algorithms) · [Results](#-does-it-beat-the-usual-way) · [Run it](#-run-it) · [Limits](#-limits)
+
+---
+
+## 📽 Presentation
+
+The whole project in 21 slides: problem, solution, USPs, results, algorithms, architecture and workflow.
+
+[![Six slides from the presentation: cover, problem, odds, best month to apply, architecture and workflow](docs/slides.png)](docs/Money_Score_presentation.pdf)
+
+**[View the slides (PDF)](docs/Money_Score_presentation.pdf)** · [Download the PowerPoint](https://github.com/anu07718/Money_Score/raw/main/docs/Money_Score_presentation.pptx)
 
 ---
 
